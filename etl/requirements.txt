@@ -1228,9 +1228,9 @@ pluggy==1.7.0 \
     # via
     #   prefect
     #   pytest
-prefect==3.6.29 \
-    --hash=sha256:0c90479367ce31dc41b37d1e2fdb61e4f0e253456306ceec3fbb534d543b0be0 \
-    --hash=sha256:1d53728cd5646d70b4158dc2517d5d3d4037a2fc2116edbb5b531fe56f2689e5
+prefect==3.7.2 \
+    --hash=sha256:51825cc97abe935bfaee9363c8a6a4400f30981e757d52dd0a787169b2e948ab \
+    --hash=sha256:8a16b6de41364bc4e120c17d03fcde674d8459b38ead635762d820973047fdbc
     # via -r requirements.in
 prometheus-client==0.26.0 \
     --hash=sha256:04a91bcf94e2cf74a44a1a874d651a2e853ed354b6e822f3b7487751465d5c2b \
