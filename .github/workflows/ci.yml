@@ -52,6 +52,13 @@ jobs:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: etl/requirements.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Generate seed fixtures (gitignored; built from the TypeScript mock data)
+        working-directory: .
+        run: npm ci --no-fund && npm run dump:fixtures
       - run: pip install -r requirements.txt
       - run: python -m pytest -q tests
         env:
