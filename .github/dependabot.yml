@@ -3,6 +3,13 @@ updates:
   - package-ecosystem: npm
     directory: "/"
     schedule: { interval: weekly }
+    ignore:
+      # types must match the Node runtime (22), not the newest Node
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # TypeScript 7 (native compiler) isn't supported by Next.js 16 / typescript-eslint yet
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -12,6 +19,10 @@ updates:
   - package-ecosystem: docker-compose
     directory: "/"
     schedule: { interval: weekly }
+    ignore:
+      # a Postgres major needs a dump/restore of the data volume: do it deliberately
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
   # Keeps the SHA-pinned workflow actions (and their "# vX.Y.Z" comments) current.
   - package-ecosystem: github-actions
     directory: "/"
