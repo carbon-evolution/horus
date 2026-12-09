@@ -18,8 +18,8 @@ jobs:
       - run: npm ci --no-fund
       - run: npm audit --audit-level=high
       - run: npm run lint
-      - name: Test (node:test + fast-check property tests)
-        run: npm test
+      - name: Test (node:test + fast-check property tests) with statement coverage (c8, no threshold yet)
+        run: npm run test:coverage
       - name: Build (no database or Redis needed at build time)
         run: npm run build
         env:
@@ -63,7 +63,8 @@ jobs:
         run: npm ci --no-fund && npm run dump:fixtures
       - name: Install ETL deps (every package pinned by sha256; see etl/requirements.in)
         run: pip install --require-hashes -r requirements.txt
-      - run: python -m pytest -q tests
+      - name: Test with statement coverage (pytest-cov, no threshold yet; see .coveragerc)
+        run: python -m pytest -q --cov --cov-report=term tests
         env:
           DATABASE_URL: postgresql://scr:scr@localhost:5433/scr_radar
           REDIS_URL: redis://localhost:6380/0

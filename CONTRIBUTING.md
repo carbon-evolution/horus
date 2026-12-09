@@ -2,6 +2,9 @@
 
 Thanks for helping. Bug reports, new data sources, fixes and documentation are all welcome.
 
+Everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md). How decisions are made and
+who holds which role is described in [GOVERNANCE.md](GOVERNANCE.md).
+
 ## Reporting bugs and requesting features
 
 Open a [GitHub issue](https://github.com/carbon-evolution/horus/issues) with what you expected, what happened,
@@ -40,9 +43,10 @@ Before opening a pull request, run what CI runs:
 npm ci
 npm audit --audit-level=high
 npm run lint
+npm run test:coverage                      # node:test + fast-check, prints statement coverage (c8)
 npm run build
 npm run dump:fixtures                      # seed fixtures for the ETL tests
-cd etl && python -m pytest -q tests        # needs the compose Postgres + Redis
+cd etl && python -m pytest -q --cov --cov-report=term tests   # needs the compose Postgres + Redis
 ```
 
 ## Pull requests

@@ -9,7 +9,8 @@
     "start": "next start -p 4444",
     "lint": "eslint",
     "dump:fixtures": "tsx scripts/dump-fixtures.ts",
-    "test": "tsx --test 'src/**/*.test.ts'"
+    "test": "tsx --test 'src/**/*.test.ts'",
+    "test:coverage": "c8 --all --src src --include 'src/**/*.{ts,tsx}' --exclude 'src/**/*.test.ts' --reporter text-summary --reporter text tsx --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -33,6 +34,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "c8": "^12.0.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "fast-check": "^4.11.0",
@@ -42,6 +44,10 @@
   },
   "overrides": {
     "postcss": "^8.5.23",
-    "sharp": "^0.35.3"
+    "sharp": "^0.35.3",
+    "c8": {
+      "glob": "^15.0.3",
+      "minimatch": "^11.0.12"
+    }
   }
 }

@@ -1,0 +1,10 @@
+# Statement coverage for the ETL (pytest-cov). CI prints it; no threshold yet.
+[run]
+source = .
+omit =
+    tests/*
+    .venv/*
+
+[report]
+show_missing = false
+skip_empty = true
