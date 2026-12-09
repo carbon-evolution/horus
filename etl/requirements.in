@@ -1,0 +1,11 @@
+prefect==3.6.29  # 3.6.22+ fixes auth-bypass/event-injection advisories
+# prefect's embedded API server still resolves fastapi<0.116 / starlette<0.47
+fastapi<0.116
+psycopg[binary]==3.2.13  # 3.2.10+ ships wheels for Python 3.14
+redis==8.2.0
+PyYAML==6.0.4
+python-dotenv==1.2.4  # 1.2.2 fixes symlink-following in set_key
+pytest==9.2.0  # 9.0.3 fixes tmpdir handling
+requests==2.34.2  # 2.32.4 netrc leak + 2.33.0 temp-file reuse
+yfinance==0.2.61
+importlib_metadata  # prefect server start needs the backport on Python 3.14

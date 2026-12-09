@@ -263,7 +263,7 @@ docker compose up -d
 
 # 5. Set up ETL
 cd etl && python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.txt   # hash-pinned lock (see etl/README.md)
 
 # 6. Ingest seed data
 make ingest
