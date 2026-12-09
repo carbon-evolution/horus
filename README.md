@@ -11,6 +11,7 @@ A **supply-chain risk intelligence platform** that fuses 20+ free and open data 
 [![CI](https://github.com/carbon-evolution/horus/actions/workflows/ci.yml/badge.svg)](https://github.com/carbon-evolution/horus/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/carbon-evolution/horus/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/carbon-evolution/horus/security/code-scanning)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/carbon-evolution/horus/badge)](https://scorecard.dev/viewer/?uri=github.com/carbon-evolution/horus)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17874/badge)](https://www.bestpractices.dev/projects/17874)
 
 ---
 
