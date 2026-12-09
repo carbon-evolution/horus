@@ -29,6 +29,11 @@ What to expect:
 
 Supported versions: `main`.
 
+## Assurance case
+
+[docs/ASSURANCE.md](docs/ASSURANCE.md) holds the threat model, the design principles applied, how common
+weaknesses are countered (with links to the code), and the known gaps.
+
 ## Hardening in place
 
 - Postgres and Redis from `docker-compose.yml` are published on `127.0.0.1` only (ports 5433 and 6380).

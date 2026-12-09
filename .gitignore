@@ -47,6 +47,8 @@ etl/seeds/fixtures/
 __pycache__/
 .pytest_cache/
 etl/cache/
+.coverage
+.coverage.*
 
 # graph analysis artifacts
 graphify-out/

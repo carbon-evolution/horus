@@ -1,0 +1,125 @@
+# Security assurance case
+
+This document argues why HORUS meets its security requirements, and says where it does not. Every claim links
+to the code or configuration that backs it, so it can be checked. It covers `main` as of 2026-12-10; report
+problems through [SECURITY.md](../SECURITY.md).
+
+## 1. What HORUS is, and its security requirements
+
+HORUS is a read-only dashboard. A Python ETL ([`etl/`](../etl/)) pulls free public data (SEC EDGAR, UN Comtrade,
+GDELT, NIST NVD, CISA KEV, Wikidata, Yahoo Finance, PatentsView, OpenDART, Federal Register), writes one JSON
+payload per `(industry, dataset)` into Postgres, and copies it into Redis. A Next.js 16 app ([`src/`](../src/))
+renders those payloads. No user accounts, no write path from the browser, no file uploads.
+
+Requirements:
+
+- **R1 Integrity of the dashboard:** data from feeds or the URL must not run code in a viewer's browser or
+  change the database.
+- **R2 Confidentiality of secrets:** API keys and database credentials never reach git, the browser or logs.
+- **R3 Containment:** Postgres, Redis and the ETL scheduler are not reachable from the network by default.
+- **R4 Availability under feed failure:** a broken or hostile feed degrades one dataset, not the app.
+- **R5 Supply chain:** dependencies and CI actions are pinned and monitored; changes are reviewed by CI.
+
+## 2. Threat model
+
+### Assets
+
+| Asset | Where |
+|---|---|
+| Dataset payloads (the dashboard's content) | Postgres `industry_dataset` ([migration](../etl/migrations/)), Redis `scr:{industry}:{dataset}` |
+| Optional API keys (`PATENTSVIEW_API_KEY`, `DART_API_KEY`), `DATABASE_URL`, `REDIS_URL` | `.env` / `.env.local` (git-ignored), read in [`etl/config.py`](../etl/config.py) and [`src/lib/db.ts`](../src/lib/db.ts) |
+| Raw response cache | `etl/cache/` (git-ignored), written by [`etl/sources/base.py`](../etl/sources/base.py) |
+| Source code, CI and the release history | this repository and [`.github/workflows/`](../.github/workflows/) |
+
+### Actors
+
+- **Viewer**: anyone who can reach the web app. Untrusted: controls URLs and query strings.
+- **Upstream feed**: each public API. Semi-trusted: reached over HTTPS, but its content is third-party text
+  (news headlines, filing titles, company names) and may be wrong or malicious.
+- **Local user on the host**: trusted; runs `make ingest` and owns `.env`.
+- **Contributor**: untrusted until their pull request passes CI and is merged by the maintainer
+  ([GOVERNANCE.md](../GOVERNANCE.md)).
+- **Dependency publisher**: npm, PyPI and GitHub Actions authors (supply-chain risk).
+
+### Trust boundaries and entry points
+
+| # | Boundary | Entry point | Untrusted input |
+|---|---|---|---|
+| B1 | Browser → Next.js | Page routes under [`src/app/[industry]/`](../src/app/) | `industry` and company `id` path segments |
+| B2 | Browser → Next.js | [`GET /api/search`](../src/app/api/search/route.ts) | `industry`, `q` query parameters |
+| B3 | Internet → ETL | `get_json` in [`base.py`](../etl/sources/base.py); direct `requests` in [`opendart.py`](../etl/sources/opendart.py) | JSON bodies; one ZIP containing XML (OpenDART corp codes) |
+| B4 | ETL → Postgres/Redis | [`real_loader.py`](../etl/real_loader.py), [`seed_loader.py`](../etl/seed_loader.py), [`warm.py`](../etl/warm.py) | feed-derived payloads |
+| B5 | Postgres/Redis → Next.js | [`readDataset`](../src/lib/db.ts) | stored payloads, rendered by React |
+| B6 | Browser → third parties | logo images in [`CompanyLogo.tsx`](../src/components/ui/CompanyLogo.tsx) | none in; company domains go out |
+| B7 | Contributor → `main` | pull requests, [CI](../.github/workflows/ci.yml) | code and lockfiles |
+
+**LLM traffic:** none. The "AI summary" in [`etl/ai/summary.py`](../etl/ai/summary.py) is a deterministic
+template over computed scores; no model is called and no prompt is built from feed text.
+
+## 3. Secure design principles applied (Saltzer and Schroeder)
+
+| Principle | How it is applied |
+|---|---|
+| **Economy of mechanism** | One storage shape (`industry`, `dataset`, `jsonb payload`) and one read function, [`readDataset`](../src/lib/db.ts). The browser has one dynamic endpoint, [`/api/search`](../src/app/api/search/route.ts), which only filters data already loaded. |
+| **Fail-safe defaults** | Unknown industries return `notFound()` in [`[industry]/layout.tsx`](../src/app/[industry]/layout.tsx) and an empty result in the search route. Missing API keys make a source raise and keep the seeded fixture ([`patentsview.py`](../etl/sources/patentsview.py), [`opendart.py`](../etl/sources/opendart.py)). |
+| **Complete mediation** | Every database read goes through the parameterised query in `readDataset`; every ETL write goes through the parameterised upserts in `real_loader.py` / `seed_loader.py`. |
+| **Open design** | The code, schema and this document are public; nothing depends on secrecy beyond the optional API keys. |
+| **Separation of privilege** | Merges to `main` need both CI jobs green and signed commits (branch rule), in addition to the maintainer's decision. |
+| **Least privilege** | CI runs with `permissions: contents: read` ([`ci.yml`](../.github/workflows/ci.yml)); Scorecard is `read-all` and grants only the job-level write scopes it needs to upload results ([`scorecard.yml`](../.github/workflows/scorecard.yml)). Database modules import `server-only` ([`db.ts`](../src/lib/db.ts), [`provider.ts`](../src/lib/provider.ts)), so a client bundle that pulled them in would fail the build. Services bind to `127.0.0.1` ([`docker-compose.yml`](../docker-compose.yml)). |
+| **Least common mechanism** | The ETL and the web app share only the database tables and Redis keys; the web app has no write path. |
+| **Psychological acceptability** | All keys are optional; `make ingest` works with none, so there is no reason to paste keys into code. |
+
+## 4. How common weaknesses are countered
+
+| Weakness (OWASP 2021 / CWE) | Counter-measure | Evidence |
+|---|---|---|
+| Injection: SQL (A03, CWE-89) | All queries use bound parameters (`$1`, `%s`); identifiers are never built from input. The only f-string SQL is the test-database name in the test harness, derived from the local `DATABASE_URL`. | [`db.ts`](../src/lib/db.ts), [`real_loader.py`](../etl/real_loader.py), [`seed_loader.py`](../etl/seed_loader.py), [`entities.py`](../etl/entities.py), [`tests/conftest.py`](../etl/tests/conftest.py) |
+| Injection: XSS (A03, CWE-79) | Feed text is rendered as React text children, which are escaped. No `dangerouslySetInnerHTML`, `eval` or `new Function` in `src/`. Link targets in payloads are built by the ETL from fixed bases (relative app routes, `https://www.sec.gov/Archives/...`, the OpenDART viewer URL). | [`sec.py` `_sec_doc_url`](../etl/sources/sec.py), [`opendart.py`](../etl/sources/opendart.py), `grep -rn dangerouslySetInnerHTML src` returns nothing |
+| Injection: OS command (CWE-78) | The one subprocess call uses a fixed argument list and no shell. | [`flows.py`](../etl/flows.py) (`["npm", "run", "dump:fixtures"]`) |
+| Unsafe deserialisation (A08, CWE-502) | YAML is read with `yaml.safe_load`; no `pickle`. Payloads are JSON. | [`entities.py`](../etl/entities.py) |
+| Broken access control (A01, CWE-284) | There is nothing to authorise in the app (read-only, public data). Infrastructure is local-only by default. | [`docker-compose.yml`](../docker-compose.yml), [SECURITY.md](../SECURITY.md) "no login of its own" |
+| Security misconfiguration (A05) | Postgres 5433 and Redis 6380 are published on `127.0.0.1` only; `make serve` points Prefect at `127.0.0.1:4200`. | [`docker-compose.yml`](../docker-compose.yml), [`Makefile`](../Makefile) |
+| Secrets exposure (A02/A07, CWE-798, CWE-200) | Keys come from the environment only; `.env*` is git-ignored except `.env.example`; secret scanning with push protection is on. Server modules are guarded by `server-only`. | [`.gitignore`](../.gitignore), [`config.py`](../etl/config.py), [`db.ts`](../src/lib/db.ts) |
+| Vulnerable components (A06, CWE-1104) | `package-lock.json` and the sha256-pinned [`etl/requirements.txt`](../etl/requirements.txt) (installed with `--require-hashes`); `npm audit --audit-level=high` in CI; Dependabot for npm, pip, docker-compose and actions. | [`ci.yml`](../.github/workflows/ci.yml), [`dependabot.yml`](../.github/dependabot.yml) |
+| Software/data integrity (A08, CWE-829) | Every action is pinned to a full commit SHA; `main` requires signed commits and the `web` and `etl` checks; CodeQL and Scorecard run. | [`.github/workflows/`](../.github/workflows/) |
+| Uncontrolled resource use (CWE-400) | Every direct `requests` call has a timeout (30 s default, 60 s for the DART ZIP; Yahoo goes through `yfinance`, which manages its own); responses are cached so a refetch does not hammer an API; GDELT calls are throttled. | [`base.py`](../etl/sources/base.py), [`gdelt.py`](../etl/sources/gdelt.py) |
+| XML external entities (A05, CWE-611) | The one XML document (OpenDART corp codes) is parsed with the standard library, which does not resolve external entities, and the bundled expat limits entity amplification. | [`opendart.py`](../etl/sources/opendart.py) |
+| Improper input validation (CWE-20) | `industry` is checked against the `INDUSTRIES` allow-list in the layout and the search route; `q` is only used as a substring for in-memory filtering. | [`types.ts`](../src/lib/types.ts), [`search/route.ts`](../src/app/api/search/route.ts) |
+
+## 5. Assurance activities
+
+- **CI on every pull request:** `npm audit`, ESLint, the node:test + fast-check property tests, the production
+  build, and the ETL pytest suite against real Postgres 17 and Redis 7 services ([`ci.yml`](../.github/workflows/ci.yml)).
+- **Coverage:** CI prints statement coverage for both suites (c8 for `src/`, pytest-cov for `etl/`, see
+  [`etl/.coveragerc`](../etl/.coveragerc)). Measured on 2026-12-10: ETL 48%, web 0.17%. No threshold yet.
+- **Static analysis:** CodeQL with the extended query suite; OpenSSF Scorecard ([`scorecard.yml`](../.github/workflows/scorecard.yml)).
+- **Secret and dependency scanning:** GitHub secret scanning with push protection; Dependabot alerts.
+
+## 6. Known gaps and residual risks
+
+1. **No authentication or rate limiting.** Anyone who can reach port 4444 sees everything and can call
+   `/api/search` without limit. Each call loads six datasets. Acceptable for a localhost tool; anyone exposing
+   it must put it behind an access proxy, as [SECURITY.md](../SECURITY.md) says.
+2. **No security headers.** [`next.config.ts`](../next.config.ts) sets no Content-Security-Policy,
+   `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy` or `Permissions-Policy`, and leaves `X-Powered-By` on.
+   React escaping is the only XSS defence; a CSP would be a second layer.
+3. **Feed payloads are not schema-validated.** The ETL writes what normalisers produce, and the app casts
+   payloads to TypeScript types without runtime checks (`JSON.parse(cached) as T` in
+   [`db.ts`](../src/lib/db.ts)). A malformed feed can break a page (R4 is met by try/except in the ETL, not by
+   validation). Link fields rely on the ETL building them from fixed bases; a check that every external `href`
+   is `https:` would harden this.
+4. **Weak local credentials.** Compose defaults to `scr`/`scr` for Postgres, and Redis has no password. The
+   `127.0.0.1` binding is the only control; any local process can read and change the dashboard's data.
+5. **Unbounded downloads.** HTTP responses and the DART ZIP are read fully into memory with no size cap, so a
+   hostile or compromised upstream could exhaust memory during ingest (a decompression bomb in the ZIP case).
+6. **Trusted on-disk cache.** `get_json` serves `etl/cache/*.json` without integrity checks; anyone who can
+   write that folder controls the next ingest. Same trust level as the source code, so accepted.
+7. **Third-party logo requests.** Browsers fetch logos from `cdn.simpleicons.org` and Google's favicon service,
+   which tells those services which companies a viewer is looking at.
+8. **Process gaps.** Pull requests are project policy but not required by the branch rule, which also does not
+   apply to admins. There is one maintainer (bus factor 1, see [GOVERNANCE.md](../GOVERNANCE.md)), so changes
+   are not reviewed by a second person.
+9. **Low test coverage on the web side.** Only `src/lib/relative-time.ts` has unit tests; the provider,
+   search route and components are exercised only by the build.
+10. **If an LLM is wired into `etl/ai/summary.py` later**, news headlines would flow into prompts. That would
+    add prompt-injection and data-egress risks and must update this document.
