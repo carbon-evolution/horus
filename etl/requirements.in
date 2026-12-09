@@ -1,6 +1,8 @@
-prefect==3.6.29  # 3.6.22+ fixes auth-bypass/event-injection advisories
-# prefect's embedded API server still resolves fastapi<0.116 / starlette<0.47
-fastapi<0.116
+prefect==3.9.6  # >=3.6.22 for auth-bypass/event-injection fixes
+# Keep fastapi in lockstep with prefect's own pin (3.9.6: fastapi>=0.165,<0.166).
+# Older prefect server code breaks on newer fastapi (Body(min_items=...) TypeError),
+# and fastapi 0.165 brings starlette>=1.6 (clears GHSA-82w8-qh3p-5jfq and others).
+fastapi>=0.165,<0.166
 psycopg[binary]==3.2.13  # 3.2.10+ ships wheels for Python 3.14
 redis==8.2.0
 PyYAML==6.0.4
