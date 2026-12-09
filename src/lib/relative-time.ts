@@ -8,7 +8,8 @@ export function relativeAgo(iso: string, now: number = Date.now()): string {
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
   const d = s / 86400;
   if (d < 30) return `${Math.floor(d)}d ago`;
-  if (d < 365) return `${Math.floor(d / 30.44)}mo ago`;
+  // d >= 30 here but 30.44 is the mean month, so clamp to avoid "0mo ago"
+  if (d < 365) return `${Math.max(1, Math.floor(d / 30.44))}mo ago`;
   const y = d / 365.25;
   return `${y >= 10 ? Math.round(y) : parseFloat(y.toFixed(1))}y ago`;
 }

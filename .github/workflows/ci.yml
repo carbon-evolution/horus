@@ -18,6 +18,8 @@ jobs:
       - run: npm ci --no-fund
       - run: npm audit --audit-level=high
       - run: npm run lint
+      - name: Test (node:test + fast-check property tests)
+        run: npm test
       - name: Build (no database or Redis needed at build time)
         run: npm run build
         env:
