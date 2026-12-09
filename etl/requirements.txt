@@ -4,7 +4,7 @@ fastapi<0.116
 psycopg[binary]==3.2.13  # 3.2.10+ ships wheels for Python 3.14
 redis==5.2.1
 PyYAML==6.0.4
-python-dotenv==1.2.2  # 1.2.2 fixes symlink-following in set_key
+python-dotenv==1.2.4  # 1.2.2 fixes symlink-following in set_key
 pytest==9.2.0  # 9.0.3 fixes tmpdir handling
 requests==2.34.2  # 2.32.4 netrc leak + 2.33.0 temp-file reuse
 yfinance==0.2.61
