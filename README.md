@@ -8,6 +8,9 @@ A **supply-chain risk intelligence platform** that fuses 20+ free and open data 
 ![Postgres](https://img.shields.io/badge/Postgres-17-336791.svg)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
+[![CI](https://github.com/carbon-evolution/horus/actions/workflows/ci.yml/badge.svg)](https://github.com/carbon-evolution/horus/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/carbon-evolution/horus/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/carbon-evolution/horus/security/code-scanning)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/carbon-evolution/horus/badge)](https://scorecard.dev/viewer/?uri=github.com/carbon-evolution/horus)
 
 ---
 
