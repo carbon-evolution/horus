@@ -8,7 +8,18 @@ datasets are overwritten with real data from free public sources after seeding.
 ## Prereqs
 - Docker, Node, Python 3.14
 - `cp .env.example .env` (optionally set `PATENTSVIEW_API_KEY` for real patents)
-- `cd etl && python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt`
+- `cd etl && python3 -m venv .venv && ./.venv/bin/pip install --require-hashes -r requirements.txt`
+
+## Dependencies
+`requirements.in` holds the direct dependencies and their constraints (edit this one).
+`requirements.txt` is a lock generated from it: every transitive package is pinned
+with sha256 hashes, and CI installs it with `--require-hashes`. Dependabot regenerates
+it on each bump. After editing `requirements.in`, regenerate the lock on Linux with
+Python 3.14 (CI's platform):
+```bash
+docker run --rm -v "$PWD:/w" -w /w python:3.14-slim sh -c \
+  "pip install -q pip-tools && pip-compile --generate-hashes --allow-unsafe --strip-extras --output-file=requirements.txt requirements.in"
+```
 
 ## Run
 ```bash

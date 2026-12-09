@@ -61,7 +61,8 @@ jobs:
       - name: Generate seed fixtures (gitignored; built from the TypeScript mock data)
         working-directory: .
         run: npm ci --no-fund && npm run dump:fixtures
-      - run: pip install -r requirements.txt
+      - name: Install ETL deps (every package pinned by sha256; see etl/requirements.in)
+        run: pip install --require-hashes -r requirements.txt
       - run: python -m pytest -q tests
         env:
           DATABASE_URL: postgresql://scr:scr@localhost:5433/scr_radar
