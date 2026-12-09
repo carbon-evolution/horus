@@ -33,13 +33,28 @@ def normalize_financial(raw: dict) -> dict:
     }
 
 
-def _ttm(df, row_name: str) -> float:
-    """Sum the most recent 4 quarterly values for a statement row, 0.0 if absent."""
-    try:
-        series = df.loc[row_name].dropna()
-        return float(series.iloc[:4].sum())
-    except Exception:
-        return 0.0
+# Statement row labels, first one with data wins. Yahoo renames rows over time
+# (NVDA's quarterly statement has "Operating Revenue" but no "Total Revenue").
+# Same fallbacks as sources/yahoo_facts.py.
+REVENUE_ROWS = ("Total Revenue", "Operating Revenue")
+PROFIT_ROWS = ("Net Income", "Net Income Common Stockholders")
+RND_ROWS = ("Research And Development",)
+CAPEX_ROWS = ("Capital Expenditure", "Purchase Of PPE")
+
+
+def _ttm(df, row_names) -> float:
+    """Sum the most recent 4 quarterly values of the first listed row that has
+    data; 0.0 if none does."""
+    if isinstance(row_names, str):
+        row_names = (row_names,)
+    for name in row_names:
+        try:
+            series = df.loc[name].dropna()
+        except Exception:
+            continue
+        if len(series):
+            return float(series.iloc[:4].sum())
+    return 0.0
 
 
 def _fetch_one(ent: dict) -> tuple[dict, dict]:
@@ -70,10 +85,10 @@ def _fetch_one(ent: dict) -> tuple[dict, dict]:
     }
     fin_raw = {
         "name": ent["name"],
-        "revenue": _ttm(inc, "Total Revenue") * fx_fin,
-        "profit": _ttm(inc, "Net Income") * fx_fin,
-        "rnd": _ttm(inc, "Research And Development") * fx_fin,
-        "capex": _ttm(cf, "Capital Expenditure") * fx_fin,
+        "revenue": _ttm(inc, REVENUE_ROWS) * fx_fin,
+        "profit": _ttm(inc, PROFIT_ROWS) * fx_fin,
+        "rnd": _ttm(inc, RND_ROWS) * fx_fin,
+        "capex": _ttm(cf, CAPEX_ROWS) * fx_fin,
     }
     return company_raw, fin_raw
 
