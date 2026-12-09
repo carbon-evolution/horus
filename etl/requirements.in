@@ -9,5 +9,5 @@ PyYAML==6.0.4
 python-dotenv==1.2.4  # 1.2.2 fixes symlink-following in set_key
 pytest==9.2.0  # 9.0.3 fixes tmpdir handling
 requests==2.34.2  # 2.32.4 netrc leak + 2.33.0 temp-file reuse
-yfinance==0.2.61
+yfinance==1.8.0
 importlib_metadata  # prefect server start needs the backport on Python 3.14
