@@ -409,3 +409,32 @@ def test_build_kpis_patches_values_keeps_style():
     assert by["News Impacting Markets"]["value"] == "23"
     assert by["Facilities Worldwide"]["value"] == "1,246"   # curated label untouched
     assert by["Companies Tracked"]["icon"] == "Building2"   # style preserved
+
+
+import pandas as pd
+
+from sources.yahoo import REVENUE_ROWS, _ttm
+
+
+def _stmt(rows: dict) -> pd.DataFrame:
+    cols = pd.to_datetime(["2026-09-30", "2026-06-30", "2026-03-31", "2025-12-31", "2025-09-30"])
+    return pd.DataFrame(rows, index=cols).T
+
+
+def test_ttm_falls_back_when_total_revenue_is_missing():
+    # Yahoo's quarterly statement for NVDA has "Operating Revenue" only (#55).
+    df = _stmt({"Operating Revenue": [10.0, 20.0, 30.0, 40.0, 999.0]})
+    assert _ttm(df, REVENUE_ROWS) == 100.0
+
+
+def test_ttm_prefers_the_first_row_with_data():
+    df = _stmt({"Total Revenue": [1.0, 1.0, 1.0, 1.0, 1.0],
+                "Operating Revenue": [9.0, 9.0, 9.0, 9.0, 9.0]})
+    assert _ttm(df, REVENUE_ROWS) == 4.0
+    empty_first = _stmt({"Total Revenue": [None] * 5, "Operating Revenue": [2.0] * 5})
+    assert _ttm(empty_first, REVENUE_ROWS) == 8.0
+
+
+def test_ttm_is_zero_when_no_row_exists():
+    assert _ttm(_stmt({"Cost Of Revenue": [1.0] * 5}), REVENUE_ROWS) == 0.0
+    assert _ttm(_stmt({"Total Revenue": [5.0] * 5}), "Total Revenue") == 20.0  # single label still works
