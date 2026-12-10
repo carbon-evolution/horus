@@ -9,10 +9,10 @@
 // Either credential is accepted when both are set. With neither set the app is
 // open, which is only meant for a localhost bind (see SECURITY.md).
 //
-// Secrets are compared with safeEqual: both sides are MACed to fixed-length
-// HMAC-SHA-256 values under a random per-process key and compared with
-// crypto.timingSafeEqual, so neither the content nor the length of a guess shows
-// in the response time. The user name
+// Secrets are compared with safeEqual: both sides are zero-padded to a fixed
+// 256 bytes and compared with crypto.timingSafeEqual, then the lengths are
+// compared, so neither the content nor the length of the secret shows in the
+// response time. The user name
 // and password are both compared before the result is combined, so a wrong user
 // name takes as long as a wrong password.
 import crypto from "node:crypto";
@@ -40,13 +40,15 @@ export function loadAccessConfig(env: Record<string, string | undefined>): Acces
     const user = i > 0 ? rawBasic.slice(0, i) : "";
     const password = i > 0 ? rawBasic.slice(i + 1) : "";
     if (!user || !password) errors.push("HORUS_BASIC_AUTH must be user:password with both parts non-empty");
-    else basic = { user, password };
+    else if (Buffer.byteLength(user) > MAX_SECRET_BYTES || Buffer.byteLength(password) > MAX_SECRET_BYTES) {
+      errors.push(`HORUS_BASIC_AUTH user and password must each be at most ${MAX_SECRET_BYTES} bytes`);
+    } else basic = { user, password };
   }
 
   let token: string | null = null;
   if (rawToken !== "") {
-    if (rawToken.length < MIN_TOKEN_LENGTH) {
-      errors.push(`HORUS_ACCESS_TOKEN must be at least ${MIN_TOKEN_LENGTH} characters`);
+    if (rawToken.length < MIN_TOKEN_LENGTH || Buffer.byteLength(rawToken) > MAX_SECRET_BYTES) {
+      errors.push(`HORUS_ACCESS_TOKEN must be ${MIN_TOKEN_LENGTH} to ${MAX_SECRET_BYTES} characters`);
     } else token = rawToken;
   }
 
@@ -58,19 +60,28 @@ export function gateEnabled(cfg: AccessConfig): boolean {
   return cfg.basic !== null || cfg.token !== null || cfg.error !== null;
 }
 
-// Per-process random key for the comparison MACs below. Not a password store:
-// nothing is persisted, the MACs only give both sides the same fixed length.
-const COMPARE_KEY = crypto.randomBytes(32);
+/** Longest accepted user name, password or token, in UTF-8 bytes. */
+export const MAX_SECRET_BYTES = 256;
 
 /**
- * Constant-time string equality ("double HMAC"): both sides become 32-byte
- * HMAC-SHA-256 values under a random key, then crypto.timingSafeEqual compares
- * them, so the time taken does not depend on the content or length of either.
+ * Constant-time string equality for secrets of at most MAX_SECRET_BYTES.
+ * Both sides are zero-padded into fixed 256-byte buffers and compared with
+ * crypto.timingSafeEqual, then the true lengths are compared, so the time does
+ * not depend on the content or length of the configured secret. A guess longer
+ * than the limit is rejected at once: its length is the caller's own, so that
+ * reveals nothing. (No hashing: CodeQL treats any fast hash of a password as
+ * js/insufficient-password-hash, and none is needed here.)
  */
 export function safeEqual(a: string, b: string): boolean {
-  const ma = crypto.createHmac("sha256", COMPARE_KEY).update(a, "utf8").digest();
-  const mb = crypto.createHmac("sha256", COMPARE_KEY).update(b, "utf8").digest();
-  return crypto.timingSafeEqual(ma, mb);
+  const ba = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  if (ba.length > MAX_SECRET_BYTES || bb.length > MAX_SECRET_BYTES) return false;
+  const pa = Buffer.alloc(MAX_SECRET_BYTES);
+  const pb = Buffer.alloc(MAX_SECRET_BYTES);
+  ba.copy(pa);
+  bb.copy(pb);
+  const same = crypto.timingSafeEqual(pa, pb);
+  return same && ba.length === bb.length;
 }
 
 export type AccessDecision = "open" | "allowed" | "denied" | "misconfigured";

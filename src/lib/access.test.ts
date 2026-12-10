@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fc from "fast-check";
 import {
-  MIN_TOKEN_LENGTH, challenge, checkAccess, exposureWarning, gateEnabled, isLoopbackHost,
+  MAX_SECRET_BYTES, MIN_TOKEN_LENGTH, challenge, checkAccess, exposureWarning, gateEnabled, isLoopbackHost,
   loadAccessConfig, parseBasic, safeEqual,
 } from "./access";
 
@@ -66,6 +66,8 @@ test("misconfiguration fails closed: every request is refused", () => {
     { HORUS_BASIC_AUTH: ":password-only" },
     { HORUS_BASIC_AUTH: "user-only:" },
     { HORUS_ACCESS_TOKEN: "x".repeat(MIN_TOKEN_LENGTH - 1) },
+    { HORUS_ACCESS_TOKEN: "x".repeat(MAX_SECRET_BYTES + 1) },
+    { HORUS_BASIC_AUTH: `user:${"é".repeat(MAX_SECRET_BYTES / 2 + 1)}` }, // limit is in bytes
     { HORUS_BASIC_AUTH: "ok:ok", HORUS_ACCESS_TOKEN: "short" },
   ]) {
     const cfg = loadAccessConfig(env);
@@ -94,22 +96,30 @@ test("every secret comparison goes through the injected constant-time compare", 
   assert.equal(checkAccess(`Bearer ${TOKEN}`, BEARER, () => false), "denied");
 });
 
-test("the default compare is crypto.timingSafeEqual over fixed-length MACs", (t) => {
+test("the default compare is crypto.timingSafeEqual over fixed-size buffers", (t) => {
   const tse = t.mock.method(crypto, "timingSafeEqual");
   assert.equal(checkAccess(`Bearer ${TOKEN}`, BEARER), "allowed");
   assert.equal(checkAccess(`Bearer short`, BEARER), "denied"); // different length still compared
-  assert.equal(tse.mock.callCount(), 2);
+  assert.equal(checkAccess(`Bearer ${TOKEN}\0`, BEARER), "denied"); // equal after padding, lengths differ
+  assert.equal(tse.mock.callCount(), 3);
   for (const call of tse.mock.calls) {
     const [a, b] = call.arguments as [Buffer, Buffer];
-    assert.equal(a.length, 32);
-    assert.equal(b.length, 32);
+    assert.equal(a.length, MAX_SECRET_BYTES);
+    assert.equal(b.length, MAX_SECRET_BYTES);
   }
   mock.restoreAll();
 });
 
-test("safeEqual agrees with === on arbitrary strings", () => {
-  fc.assert(fc.property(fc.string(), fc.string(), (a, b) => safeEqual(a, b) === (a === b)));
-  fc.assert(fc.property(fc.string(), (a) => safeEqual(a, a)));
+test("a guess longer than the limit is refused without comparing", () => {
+  assert.equal(safeEqual("x".repeat(MAX_SECRET_BYTES + 1), "x".repeat(MAX_SECRET_BYTES + 1)), false);
+  assert.equal(checkAccess(`Bearer ${"x".repeat(5000)}`, BEARER), "denied");
+});
+
+test("safeEqual agrees with === on strings within the limit", () => {
+  const s = fc.string({ maxLength: 64 });
+  fc.assert(fc.property(s, s, (a, b) => safeEqual(a, b) === (a === b)));
+  fc.assert(fc.property(s, (a) => safeEqual(a, a)));
+  fc.assert(fc.property(s, s, (a, b) => safeEqual(a, a + b) === (b === "")));
 });
 
 test("parseBasic decodes UTF-8 and rejects non-base64", () => {
