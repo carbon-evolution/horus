@@ -8,7 +8,9 @@ source's terms of use and rate limits, and keep any API keys (such as `PATENTSVI
 ignores.
 
 The dashboard has **no login of its own**. Run it on your own machine, or put it behind authentication (a VPN or an
-access proxy) before exposing it on a network.
+access proxy) before exposing it on a network, and serve it over HTTPS there. Pages send a nonce-based
+Content-Security-Policy and HSTS (see [docs/ASSURANCE.md](docs/ASSURANCE.md)); have the proxy set
+`X-Forwarded-Proto: https` so the policy also adds `upgrade-insecure-requests`.
 
 ## Reporting a vulnerability
 

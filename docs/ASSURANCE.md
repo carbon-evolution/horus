@@ -84,6 +84,7 @@ template over computed scores; no model is called and no prompt is built from fe
 | Software/data integrity (A08, CWE-829) | Every action is pinned to a full commit SHA; `main` requires signed commits and the `web` and `etl` checks; CodeQL and Scorecard run. | [`.github/workflows/`](../.github/workflows/) |
 | Uncontrolled resource use (CWE-400) | Every direct `requests` call has a timeout (30 s default, 60 s for the DART ZIP; Yahoo goes through `yfinance`, which manages its own); responses are cached so a refetch does not hammer an API; GDELT calls are throttled. | [`base.py`](../etl/sources/base.py), [`gdelt.py`](../etl/sources/gdelt.py) |
 | XML external entities (A05, CWE-611) | The one XML document (OpenDART corp codes) is parsed with the standard library, which does not resolve external entities, and the bundled expat limits entity amplification. | [`opendart.py`](../etl/sources/opendart.py) |
+| Browser-side hardening: XSS second layer, clickjacking (A05, CWE-79, CWE-1021) | Every page gets a per-request nonce CSP from [`proxy.ts`](../src/proxy.ts): scripts only by nonce + `'strict-dynamic'` (no `'unsafe-inline'`/`'unsafe-eval'` in production), `script-src-attr 'none'`, `object-src 'none'`, `base-uri`/`form-action 'self'`, `frame-ancestors 'none'`, and `upgrade-insecure-requests` on HTTPS requests; images only from self and the two logo services. `style-src` keeps `'unsafe-inline'` because React style props and the 3D map's libraries inject styles without a nonce; CSS cannot run script. API responses get `default-src 'none'`. All responses send HSTS, `nosniff`, `strict-origin-when-cross-origin`, a deny-all `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin` and `X-Frame-Options: DENY`; `X-Powered-By` is off. Checked in a headless browser: no violations on the dashboards, and an injected non-nonce script is blocked. | [`csp.ts`](../src/lib/csp.ts) + [`csp.test.ts`](../src/lib/csp.test.ts), [`proxy.ts`](../src/proxy.ts), [`next.config.ts`](../next.config.ts) |
 | Improper input validation (CWE-20) | `industry` is checked against the `INDUSTRIES` allow-list in the layout and the search route; `q` is only used as a substring for in-memory filtering. | [`types.ts`](../src/lib/types.ts), [`search/route.ts`](../src/app/api/search/route.ts) |
 
 ## 5. Assurance activities
@@ -100,26 +101,30 @@ template over computed scores; no model is called and no prompt is built from fe
 1. **No authentication or rate limiting.** Anyone who can reach port 4444 sees everything and can call
    `/api/search` without limit. Each call loads six datasets. Acceptable for a localhost tool; anyone exposing
    it must put it behind an access proxy, as [SECURITY.md](../SECURITY.md) says.
-2. **No security headers.** [`next.config.ts`](../next.config.ts) sets no Content-Security-Policy,
-   `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy` or `Permissions-Policy`, and leaves `X-Powered-By` on.
-   React escaping is the only XSS defence; a CSP would be a second layer.
-3. **Feed payloads are not schema-validated.** The ETL writes what normalisers produce, and the app casts
+2. **Feed payloads are not schema-validated.** The ETL writes what normalisers produce, and the app casts
    payloads to TypeScript types without runtime checks (`JSON.parse(cached) as T` in
    [`db.ts`](../src/lib/db.ts)). A malformed feed can break a page (R4 is met by try/except in the ETL, not by
    validation). Link fields rely on the ETL building them from fixed bases; a check that every external `href`
    is `https:` would harden this.
-4. **Weak local credentials.** Compose defaults to `scr`/`scr` for Postgres, and Redis has no password. The
+3. **Weak local credentials.** Compose defaults to `scr`/`scr` for Postgres, and Redis has no password. The
    `127.0.0.1` binding is the only control; any local process can read and change the dashboard's data.
-5. **Unbounded downloads.** HTTP responses and the DART ZIP are read fully into memory with no size cap, so a
+4. **Unbounded downloads.** HTTP responses and the DART ZIP are read fully into memory with no size cap, so a
    hostile or compromised upstream could exhaust memory during ingest (a decompression bomb in the ZIP case).
-6. **Trusted on-disk cache.** `get_json` serves `etl/cache/*.json` without integrity checks; anyone who can
+5. **Trusted on-disk cache.** `get_json` serves `etl/cache/*.json` without integrity checks; anyone who can
    write that folder controls the next ingest. Same trust level as the source code, so accepted.
-7. **Third-party logo requests.** Browsers fetch logos from `cdn.simpleicons.org` and Google's favicon service,
+6. **Third-party logo requests.** Browsers fetch logos from `cdn.simpleicons.org` and Google's favicon service,
    which tells those services which companies a viewer is looking at.
-8. **Process gaps.** Pull requests are project policy but not required by the branch rule, which also does not
+7. **Process gaps.** Pull requests are project policy but not required by the branch rule, which also does not
    apply to admins. There is one maintainer (bus factor 1, see [GOVERNANCE.md](../GOVERNANCE.md)), so changes
    are not reviewed by a second person.
-9. **Low test coverage on the web side.** Only `src/lib/relative-time.ts` has unit tests; the provider,
+8. **Low test coverage on the web side.** Only `src/lib/relative-time.ts` and `src/lib/csp.ts` have unit tests; the provider,
    search route and components are exercised only by the build.
-10. **If an LLM is wired into `etl/ai/summary.py` later**, news headlines would flow into prompts. That would
-    add prompt-injection and data-egress risks and must update this document.
+9. **If an LLM is wired into `etl/ai/summary.py` later**, news headlines would flow into prompts. That would
+   add prompt-injection and data-egress risks and must update this document.
+10. **CSP residuals.** `style-src` allows `'unsafe-inline'` (React style props; 3d-force-graph and
+    three-render-objects inject `<style>` tags without a nonce), so injected markup could still restyle a page,
+    though not run script. HSTS only takes effect over HTTPS (browsers ignore it on plain http), and
+    `upgrade-insecure-requests` is sent only when the request arrived over HTTPS (directly or with
+    `X-Forwarded-Proto: https`), because on plain http from a non-localhost host it would break the page.
+    `'strict-dynamic'` trusts scripts that nonce'd scripts create, so a DOM-based XSS inside the app's own
+    JavaScript is not stopped by the CSP.
