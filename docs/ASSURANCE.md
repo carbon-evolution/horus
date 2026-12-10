@@ -9,7 +9,8 @@ problems through [SECURITY.md](../SECURITY.md).
 HORUS is a read-only dashboard. A Python ETL ([`etl/`](../etl/)) pulls free public data (SEC EDGAR, UN Comtrade,
 GDELT, NIST NVD, CISA KEV, Wikidata, Yahoo Finance, PatentsView, OpenDART, Federal Register), writes one JSON
 payload per `(industry, dataset)` into Postgres, and copies it into Redis. A Next.js 16 app ([`src/`](../src/))
-renders those payloads. No user accounts, no write path from the browser, no file uploads.
+renders those payloads. No user accounts, no write path from the browser, no file uploads. An optional shared
+access gate (HTTP Basic or a bearer token, [`access.ts`](../src/lib/access.ts)) can be switched on for network use.
 
 Requirements:
 
@@ -27,13 +28,14 @@ Requirements:
 | Asset | Where |
 |---|---|
 | Dataset payloads (the dashboard's content) | Postgres `industry_dataset` ([migration](../etl/migrations/)), Redis `scr:{industry}:{dataset}` |
-| Optional API keys (`PATENTSVIEW_API_KEY`, `DART_API_KEY`), `DATABASE_URL`, `REDIS_URL` | `.env` / `.env.local` (git-ignored), read in [`etl/config.py`](../etl/config.py) and [`src/lib/db.ts`](../src/lib/db.ts) |
+| Optional API keys (`PATENTSVIEW_API_KEY`, `DART_API_KEY`), `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `DATABASE_URL`, `REDIS_URL`, optional `HORUS_BASIC_AUTH` / `HORUS_ACCESS_TOKEN` | `.env` / `.env.local` (git-ignored), read by [`docker-compose.yml`](../docker-compose.yml), [`etl/config.py`](../etl/config.py), [`src/lib/env.ts`](../src/lib/env.ts) and [`src/lib/access.ts`](../src/lib/access.ts) |
 | Raw response cache | `etl/cache/` (git-ignored), written by [`etl/sources/base.py`](../etl/sources/base.py) |
 | Source code, CI and the release history | this repository and [`.github/workflows/`](../.github/workflows/) |
 
 ### Actors
 
-- **Viewer**: anyone who can reach the web app. Untrusted: controls URLs and query strings.
+- **Viewer**: anyone who can reach the web app. Untrusted: controls URLs, query strings and request headers.
+  When the access gate is on, only viewers holding the shared credential get past [`proxy.ts`](../src/proxy.ts).
 - **Upstream feed**: each public API. Semi-trusted: reached over HTTPS, but its content is third-party text
   (news headlines, filing titles, company names) and may be wrong or malicious.
 - **Local user on the host**: trusted; runs `make ingest` and owns `.env`.
@@ -45,6 +47,7 @@ Requirements:
 
 | # | Boundary | Entry point | Untrusted input |
 |---|---|---|---|
+| B0 | Network → Next.js | [`proxy.ts`](../src/proxy.ts) (every path: pages, `/api`, RSC/prefetch, assets) | `Authorization` and `Host` headers |
 | B1 | Browser → Next.js | Page routes under [`src/app/[industry]/`](../src/app/) | `industry` and company `id` path segments |
 | B2 | Browser → Next.js | [`GET /api/search`](../src/app/api/search/route.ts) | `industry`, `q` query parameters |
 | B3 | Internet → ETL | `get_json` in [`base.py`](../etl/sources/base.py); direct `requests` in [`opendart.py`](../etl/sources/opendart.py) | JSON bodies; one ZIP containing XML (OpenDART corp codes) |
@@ -61,11 +64,11 @@ template over computed scores; no model is called and no prompt is built from fe
 | Principle | How it is applied |
 |---|---|
 | **Economy of mechanism** | One storage shape (`industry`, `dataset`, `jsonb payload`) and one read function, [`readDataset`](../src/lib/db.ts). The browser has one dynamic endpoint, [`/api/search`](../src/app/api/search/route.ts), which only filters data already loaded. |
-| **Fail-safe defaults** | Unknown industries return `notFound()` in [`[industry]/layout.tsx`](../src/app/[industry]/layout.tsx) and an empty result in the search route. Missing API keys make a source raise and keep the seeded fixture ([`patentsview.py`](../etl/sources/patentsview.py), [`opendart.py`](../etl/sources/opendart.py)). |
-| **Complete mediation** | Every database read goes through the parameterised query in `readDataset`; every ETL write goes through the parameterised upserts in `real_loader.py` / `seed_loader.py`. |
+| **Fail-safe defaults** | No credential has a default: compose, the ETL and the web app refuse to run without `POSTGRES_PASSWORD` / `REDIS_PASSWORD` / `DATABASE_URL` / `REDIS_URL` ([`docker-compose.yml`](../docker-compose.yml), [`config.py`](../etl/config.py), [`env.ts`](../src/lib/env.ts)). A malformed access-gate setting denies every request instead of leaving the app open ([`access.ts`](../src/lib/access.ts)). The ETL test harness aborts rather than fall back to the dev database it would truncate ([`conftest.py`](../etl/tests/conftest.py)). Unknown industries return `notFound()` in [`[industry]/layout.tsx`](../src/app/[industry]/layout.tsx) and an empty result in the search route. Missing API keys make a source raise and keep the seeded fixture ([`patentsview.py`](../etl/sources/patentsview.py), [`opendart.py`](../etl/sources/opendart.py)). |
+| **Complete mediation** | When the access gate is on, [`proxy.ts`](../src/proxy.ts) checks every request: its matcher is `/:path*` with no header exemptions (the old prefetch exemption would have been a bypass). Every database read goes through the parameterised query in `readDataset`; every ETL write goes through the parameterised upserts in `real_loader.py` / `seed_loader.py`. |
 | **Open design** | The code, schema and this document are public; nothing depends on secrecy beyond the optional API keys. |
 | **Separation of privilege** | Merges to `main` need both CI jobs green and signed commits (branch rule), in addition to the maintainer's decision. |
-| **Least privilege** | CI runs with `permissions: contents: read` ([`ci.yml`](../.github/workflows/ci.yml)); Scorecard is `read-all` and grants only the job-level write scopes it needs to upload results ([`scorecard.yml`](../.github/workflows/scorecard.yml)). Database modules import `server-only` ([`db.ts`](../src/lib/db.ts), [`provider.ts`](../src/lib/provider.ts)), so a client bundle that pulled them in would fail the build. Services bind to `127.0.0.1` ([`docker-compose.yml`](../docker-compose.yml)). |
+| **Least privilege** | CI runs with `permissions: contents: read` ([`ci.yml`](../.github/workflows/ci.yml)); Scorecard is `read-all` and grants only the job-level write scopes it needs to upload results ([`scorecard.yml`](../.github/workflows/scorecard.yml)). Database modules import `server-only` ([`db.ts`](../src/lib/db.ts), [`provider.ts`](../src/lib/provider.ts)), so a client bundle that pulled them in would fail the build. Services bind to `127.0.0.1` ([`docker-compose.yml`](../docker-compose.yml)), and so does the web app unless `HORUS_HOST` says otherwise ([`package.json`](../package.json)). |
 | **Least common mechanism** | The ETL and the web app share only the database tables and Redis keys; the web app has no write path. |
 | **Psychological acceptability** | All keys are optional; `make ingest` works with none, so there is no reason to paste keys into code. |
 
@@ -77,8 +80,9 @@ template over computed scores; no model is called and no prompt is built from fe
 | Injection: XSS (A03, CWE-79) | Feed text is rendered as React text children, which are escaped. No `dangerouslySetInnerHTML`, `eval` or `new Function` in `src/`. Link targets in payloads are built by the ETL from fixed bases (relative app routes, `https://www.sec.gov/Archives/...`, the OpenDART viewer URL). | [`sec.py` `_sec_doc_url`](../etl/sources/sec.py), [`opendart.py`](../etl/sources/opendart.py), `grep -rn dangerouslySetInnerHTML src` returns nothing |
 | Injection: OS command (CWE-78) | The one subprocess call uses a fixed argument list and no shell. | [`flows.py`](../etl/flows.py) (`["npm", "run", "dump:fixtures"]`) |
 | Unsafe deserialisation (A08, CWE-502) | YAML is read with `yaml.safe_load`; no `pickle`. Payloads are JSON. | [`entities.py`](../etl/entities.py) |
-| Broken access control (A01, CWE-284) | There is nothing to authorise in the app (read-only, public data). Infrastructure is local-only by default. | [`docker-compose.yml`](../docker-compose.yml), [SECURITY.md](../SECURITY.md) "no login of its own" |
-| Security misconfiguration (A05) | Postgres 5433 and Redis 6380 are published on `127.0.0.1` only; `make serve` points Prefect at `127.0.0.1:4200`. | [`docker-compose.yml`](../docker-compose.yml), [`Makefile`](../Makefile) |
+| Broken access control (A01, CWE-284) | The app is read-only over public data, with no per-user permissions. The web app, Postgres and Redis listen on loopback by default. For network use an optional gate (`HORUS_BASIC_AUTH` / `HORUS_ACCESS_TOKEN`) covers every path; a warning is logged when the app is open and bound to, or reached through, a non-loopback address. | [`access.ts`](../src/lib/access.ts) + [`access.test.ts`](../src/lib/access.test.ts), [`proxy.ts`](../src/proxy.ts), [`instrumentation.ts`](../src/instrumentation.ts), [`docker-compose.yml`](../docker-compose.yml) |
+| Authentication weaknesses (A07, CWE-208, CWE-1392, CWE-798) | Gate secrets are zero-padded to a fixed 256 bytes and compared with `crypto.timingSafeEqual`, then by length, so neither content nor secret length leaks; secrets over 256 bytes are rejected as a misconfiguration, and the user name and password are both compared before combining. Tokens shorter than 16 characters are rejected as a misconfiguration. No default credential anywhere: Postgres and Redis passwords are required from `.env` and `.env.example` holds `CHANGE_ME`. | [`access.ts`](../src/lib/access.ts), [`docker-compose.yml`](../docker-compose.yml), [`.env.example`](../.env.example) |
+| Security misconfiguration (A05) | Postgres 5433 and Redis 6380 are published on `127.0.0.1` only and both need a password; `npm run dev` / `npm start` bind `127.0.0.1`; `make serve` points Prefect at `127.0.0.1:4200`. | [`docker-compose.yml`](../docker-compose.yml), [`package.json`](../package.json), [`Makefile`](../Makefile) |
 | Secrets exposure (A02/A07, CWE-798, CWE-200) | Keys come from the environment only; `.env*` is git-ignored except `.env.example`; secret scanning with push protection is on. Server modules are guarded by `server-only`. | [`.gitignore`](../.gitignore), [`config.py`](../etl/config.py), [`db.ts`](../src/lib/db.ts) |
 | Vulnerable components (A06, CWE-1104) | `package-lock.json` and the sha256-pinned [`etl/requirements.txt`](../etl/requirements.txt) (installed with `--require-hashes`); `npm audit --audit-level=high` in CI; Dependabot for npm, pip, docker-compose and actions. | [`ci.yml`](../.github/workflows/ci.yml), [`dependabot.yml`](../.github/dependabot.yml) |
 | Software/data integrity (A08, CWE-829) | Every action is pinned to a full commit SHA; `main` requires signed commits and the `web` and `etl` checks; CodeQL and Scorecard run. | [`.github/workflows/`](../.github/workflows/) |
@@ -98,16 +102,21 @@ template over computed scores; no model is called and no prompt is built from fe
 
 ## 6. Known gaps and residual risks
 
-1. **No authentication or rate limiting.** Anyone who can reach port 4444 sees everything and can call
-   `/api/search` without limit. Each call loads six datasets. Acceptable for a localhost tool; anyone exposing
-   it must put it behind an access proxy, as [SECURITY.md](../SECURITY.md) says.
+1. **Shared-secret access only, no rate limiting.** The optional gate is one shared credential, not user
+   accounts: no per-user audit, no lockout, no logout (browsers cache Basic credentials until closed), and
+   Basic is only safe over HTTPS. It is off by default; then anyone who can reach port 4444 sees everything, which
+   is why the app binds `127.0.0.1` by default. With the gate off, a local app is still reachable through DNS
+   rebinding (the `Host` check only logs a warning). Nothing limits the request rate of `/api/search` (each call
+   loads six datasets); a public deployment needs a rate-limiting proxy.
 2. **Feed payloads are not schema-validated.** The ETL writes what normalisers produce, and the app casts
    payloads to TypeScript types without runtime checks (`JSON.parse(cached) as T` in
    [`db.ts`](../src/lib/db.ts)). A malformed feed can break a page (R4 is met by try/except in the ETL, not by
    validation). Link fields rely on the ETL building them from fixed bases; a check that every external `href`
    is `https:` would harden this.
-3. **Weak local credentials.** Compose defaults to `scr`/`scr` for Postgres, and Redis has no password. The
-   `127.0.0.1` binding is the only control; any local process can read and change the dashboard's data.
+3. **Local credentials.** Postgres and Redis passwords are now required (no defaults), but they sit in plain
+   text in `.env`, in the containers' environment (`docker inspect`) and, for Redis, in the server's command line
+   inside the container. Existing volumes keep whatever password they were created with until it is rotated
+   (README, "Upgrading"). The Postgres superuser is also the application user.
 4. **Unbounded downloads.** HTTP responses and the DART ZIP are read fully into memory with no size cap, so a
    hostile or compromised upstream could exhaust memory during ingest (a decompression bomb in the ZIP case).
 5. **Trusted on-disk cache.** `get_json` serves `etl/cache/*.json` without integrity checks; anyone who can

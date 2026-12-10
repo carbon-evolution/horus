@@ -4,9 +4,9 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "dev": "next dev -p 4444",
+    "dev": "next dev -p 4444 -H ${HORUS_HOST:-127.0.0.1}",
     "build": "next build",
-    "start": "next start -p 4444",
+    "start": "next start -p 4444 -H ${HORUS_HOST:-127.0.0.1}",
     "lint": "eslint",
     "dump:fixtures": "tsx scripts/dump-fixtures.ts",
     "test": "tsx --test 'src/**/*.test.ts'",

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import { API_CSP, buildCsp, isHttpsRequest, makeNonce } from "./csp";
+import { API_CSP, buildCsp, isHttpsRequest, makeNonce, wantsPageCsp } from "./csp";
 
 const PROD = { dev: false, https: true };
 const DEV = { dev: true, https: false };
@@ -98,4 +98,18 @@ test("API responses may not load, run or frame anything", () => {
   assert.deepEqual(p.get("default-src"), ["'none'"]);
   assert.deepEqual(p.get("frame-ancestors"), ["'none'"]);
   assert.deepEqual(p.get("base-uri"), ["'none'"]);
+});
+
+test("wantsPageCsp: pages yes; API, static files and prefetches no", () => {
+  const none = () => null;
+  const hdr = (h: Record<string, string>) => (n: string) => h[n] ?? null;
+  for (const p of ["/", "/semiconductor", "/ai/companies/openai", "/battery/risk/radar", "/apiary"]) {
+    assert.equal(wantsPageCsp(p, none), true, p);
+  }
+  for (const p of ["/api", "/api/search", "/_next/static/chunks/a.js", "/_next/image", "/logos/tsmc.png", "/favicon.ico", "/x.SVG"]) {
+    assert.equal(wantsPageCsp(p, none), false, p);
+  }
+  assert.equal(wantsPageCsp("/ai", hdr({ "next-router-prefetch": "1" })), false);
+  assert.equal(wantsPageCsp("/ai", hdr({ purpose: "prefetch" })), false);
+  assert.equal(wantsPageCsp("/ai", hdr({ purpose: "other" })), true);
 });

@@ -1,18 +1,20 @@
 import "server-only";
 import { Pool } from "pg";
 import Redis from "ioredis";
+import { cacheTtl, requireEnv } from "@/lib/env";
+import { readDatasetWith, type SqlClient } from "@/lib/dataset-reader";
 
-// Singletons survive Next dev HMR by hanging off globalThis.
+// Singletons survive Next dev HMR by hanging off globalThis. Created on first
+// use, not at import, so `next build` needs no database settings and a missing
+// DATABASE_URL / REDIS_URL fails the first request with a clear message.
 const g = globalThis as unknown as { _pgPool?: Pool; _redis?: Redis };
 
-export const pool =
-  g._pgPool ?? (g._pgPool = new Pool({ connectionString: process.env.DATABASE_URL }));
-
-export const redis =
-  g._redis ?? (g._redis = new Redis(process.env.REDIS_URL ?? "redis://localhost:6380"));
-// ^ fallback is the localhost-only dev default; production sets REDIS_URL env
-
-const CACHE_TTL = Number(process.env.CACHE_TTL ?? "86400");
+function pool(): Pool {
+  return g._pgPool ?? (g._pgPool = new Pool({ connectionString: requireEnv("DATABASE_URL") }));
+}
+function redis(): Redis {
+  return g._redis ?? (g._redis = new Redis(requireEnv("REDIS_URL")));
+}
 
 /**
  * Read one dataset payload as its parsed JSON. Redis read-through: hit Redis
@@ -20,17 +22,5 @@ const CACHE_TTL = Number(process.env.CACHE_TTL ?? "86400");
  * Returns `fallback` when the row is absent.
  */
 export async function readDataset<T>(industry: string, dataset: string, fallback: T): Promise<T> {
-  const key = `scr:${industry}:${dataset}`;
-  const cached = await redis.get(key);
-  if (cached !== null) return JSON.parse(cached) as T;
-
-  const res = await pool.query<{ payload: T }>(
-    "select payload from industry_dataset where industry=$1 and dataset=$2",
-    [industry, dataset],
-  );
-  if (res.rowCount === 0) return fallback;
-
-  const payload = res.rows[0].payload;
-  await redis.set(key, JSON.stringify(payload), "EX", CACHE_TTL);
-  return payload;
+  return readDatasetWith<T>(redis(), pool() as unknown as SqlClient, cacheTtl(), industry, dataset, fallback);
 }

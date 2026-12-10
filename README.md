@@ -256,10 +256,12 @@ cd horus
 # 2. Install frontend deps
 npm install
 
-# 3. Configure
-cp .env.example .env.local   # edit with your keys (all optional)
+# 3. Configure: copy, then replace every CHANGE_ME (no credential has a default)
+cp .env.example .env
+openssl rand -hex 24         # run twice: one value for POSTGRES_PASSWORD, one for REDIS_PASSWORD
+#   put them in .env, and the same values in DATABASE_URL and REDIS_URL
 
-# 4. Start Postgres + Redis
+# 4. Start Postgres + Redis (refuses to start until both passwords are set)
 docker compose up -d
 
 # 5. Set up ETL
@@ -269,10 +271,64 @@ pip install --require-hashes -r requirements.txt   # hash-pinned lock (see etl/R
 # 6. Ingest seed data
 make ingest
 
-# 7. Launch dashboard
+# 7. Launch dashboard (listens on 127.0.0.1 only)
 cd .. && npm run dev
 # → http://localhost:4444 → /semiconductor
 ```
+
+### Upgrading an existing install (credentials, issue #61)
+
+`docker-compose.yml` no longer has a default Postgres password (it used to be `scr`) and Redis now requires one.
+Compose refuses to start until `POSTGRES_PASSWORD` and `REDIS_PASSWORD` are set in `.env`. Postgres reads
+`POSTGRES_PASSWORD` **only when it creates an empty volume**, so on an existing volume the database keeps its
+current password whatever `.env` says; the steps below keep the two in step. Your data stays in the volume.
+
+```bash
+# 0. Optional backup
+docker exec scr_postgres pg_dump -U scr -d scr_radar -Fc -f /tmp/scr_radar.dump
+docker cp scr_postgres:/tmp/scr_radar.dump ./scr_radar.dump
+
+# 1. New passwords (hex, so no URL-encoding is needed)
+openssl rand -hex 24
+openssl rand -hex 24
+
+# 2. Set the new database password inside the running container (prompts twice; then \q)
+docker exec -it scr_postgres psql -U scr -d scr_radar
+#    scr_radar=# \password scr
+
+# 3. Edit .env (and .env.local, if it sets DATABASE_URL or REDIS_URL; Next.js prefers it):
+#    POSTGRES_PASSWORD=<first value>
+#    DATABASE_URL=postgresql://scr:<first value>@127.0.0.1:5433/scr_radar
+#    REDIS_PASSWORD=<second value>
+#    REDIS_URL=redis://:<second value>@127.0.0.1:6380
+
+# 4. Recreate the containers with the new config (the volume is kept), then refill the Redis cache
+docker compose up -d
+docker compose ps
+cd etl && ./.venv/bin/python warm.py && cd ..
+
+# 5. Restart the web app and any `make serve` / `make prefect-server` so they read the new .env
+npm run dev
+```
+
+To keep the current database password instead of rotating it, skip step 2 and set `POSTGRES_PASSWORD` to the
+password already in your `DATABASE_URL`. If that password is `scr`, rotate it: it is the old public default.
+
+### Access control (optional)
+
+HORUS has no user accounts. By default `npm run dev` / `npm start` listen on `127.0.0.1`, so only this machine can
+reach the dashboard. To open it to a network, put it behind HTTPS and set an access gate (checked by
+[`src/proxy.ts`](src/proxy.ts) on every page, `/api` route and asset):
+
+```bash
+HORUS_BASIC_AUTH='analyst:<long random password>' HORUS_HOST=0.0.0.0 npm start   # browser login prompt
+HORUS_ACCESS_TOKEN='<32+ random chars>' HORUS_HOST=0.0.0.0 npm start              # Authorization: Bearer
+```
+
+`HORUS_BASIC_AUTH` and `HORUS_ACCESS_TOKEN` can also live in `.env`; `HORUS_HOST` must be set in the shell
+because npm expands it before Next.js reads `.env`. A malformed value denies every request rather than
+leaving the app open. Without a gate, the server logs a warning when it listens on, or is reached through, a
+non-loopback address. See [SECURITY.md](SECURITY.md).
 
 ### Per-Source Refresh
 
@@ -290,9 +346,15 @@ make ingest.derive     # Recompute KPIs/radar
 
 | Variable | Default | Unlocks |
 |----------|---------|---------|
-| `DATABASE_URL` | `postgresql://scr:scr@localhost:5433/scr_radar` | Postgres connection |
-| `REDIS_URL` | `redis://localhost:6380` | Redis cache |
+| `POSTGRES_PASSWORD` | **required**, none | Password docker compose gives a new Postgres volume |
+| `REDIS_PASSWORD` | **required**, none | Redis `requirepass` |
+| `DATABASE_URL` | **required**, none | Postgres connection, e.g. `postgresql://scr:<password>@127.0.0.1:5433/scr_radar` |
+| `REDIS_URL` | **required**, none | Redis cache, e.g. `redis://:<password>@127.0.0.1:6380` |
+| `POSTGRES_USER` / `POSTGRES_DB` | `scr` / `scr_radar` | Names compose uses for a new volume |
 | `CACHE_TTL` | `86400` | Cache TTL (seconds) |
+| `HORUS_BASIC_AUTH` | — (open) | Optional access gate, `user:password` (browser prompt) |
+| `HORUS_ACCESS_TOKEN` | — (open) | Optional access gate, bearer token (16+ chars) |
+| `HORUS_HOST` | `127.0.0.1` | Address `npm run dev` / `npm start` listen on (shell only) |
 | `PATENTSVIEW_API_KEY` | — | US patent filings (free) |
 | `DART_API_KEY` | — | Korea DART filings (free) |
 

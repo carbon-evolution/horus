@@ -1,17 +1,23 @@
+# Postgres and Redis for HORUS, published on 127.0.0.1 only.
+# No credential has a default: set POSTGRES_PASSWORD and REDIS_PASSWORD in .env
+# (see .env.example). Compose refuses to start without them.
+# Existing volume: Postgres only reads POSTGRES_PASSWORD when it initialises an
+# empty data directory, so changing it here does not change the database
+# password. See "Upgrading" in README.md.
 services:
   postgres:
     image: postgres:17
     container_name: scr_postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-scr}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
       POSTGRES_DB: ${POSTGRES_DB:-scr_radar}
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
       - scr_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U scr -d scr_radar"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -19,6 +25,13 @@ services:
   redis:
     image: redis:7
     container_name: scr_redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (see .env.example)}
+      # redis-cli reads this, so the healthcheck and `make redis-cli` authenticate.
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (see .env.example)}
+    # Shell form so the password comes from the container environment, not the
+    # compose file. Local threat model: `docker inspect` can still show it.
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\""]
     ports:
       - "127.0.0.1:6380:6379"
     healthcheck:

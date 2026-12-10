@@ -74,3 +74,20 @@ export function makeNonce(): string {
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s);
 }
+
+const STATIC_FILE = /\.(?:ico|png|svg|jpg|jpeg|gif|webp)$/i;
+
+/**
+ * Whether src/proxy.ts should attach the per-request page CSP. The proxy now
+ * runs on every path (so the access gate covers everything, issue #62); this
+ * keeps the CSP on exactly the requests the old matcher selected: not /api
+ * (deny-all policy from next.config.ts), not static files, not prefetches.
+ */
+export function wantsPageCsp(pathname: string, header: (name: string) => string | null): boolean {
+  if (pathname === "/api" || pathname.startsWith("/api/")) return false;
+  if (pathname.startsWith("/_next/static/") || pathname.startsWith("/_next/image")) return false;
+  if (STATIC_FILE.test(pathname)) return false;
+  if (header("next-router-prefetch") !== null) return false;
+  if (header("purpose") === "prefetch") return false;
+  return true;
+}
