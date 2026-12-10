@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { buildCsp, isHttpsRequest, makeNonce, wantsPageCsp } from "@/lib/csp";
-import { challenge, checkAccess, exposureWarning, loadAccessConfig } from "@/lib/access";
+import { challenge, checkAccess, exposureWarning, loadAccessConfig, type AccessConfig } from "@/lib/access";
 
 // Read once per server process; restart to change credentials. A bad value is
 // logged at startup by src/instrumentation.ts and denies every request.
@@ -15,6 +15,11 @@ let warnedExposure = false;
 //    layout reads x-nonce so pages render dynamically. Static headers and the API
 //    policy live in next.config.ts.
 export function proxy(request: NextRequest) {
+  return handleRequest(request, access);
+}
+
+/** The proxy logic for a given gate configuration (exported for src/proxy.test.ts). */
+export function handleRequest(request: NextRequest, access: AccessConfig) {
   const decision = checkAccess(request.headers.get("authorization"), access);
   if (decision === "misconfigured") {
     return new NextResponse("Access gate misconfigured; see the server log.\n", {

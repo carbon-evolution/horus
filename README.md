@@ -435,9 +435,9 @@ The next levels build on passing. Full criteria: [silver](https://www.bestpracti
 | Private vulnerability reporting; credit for reporters; documented response process | 🟡 Partly |
 | Automated integration tests in CI; tests added for new features | ✅ In place |
 | Statement coverage measured in CI (pytest-cov for the ETL, c8 for the web app) | ✅ In place |
-| Statement coverage of 80% or more | ⬜ To do (measured: ETL 48%, web 0.17%) |
+| Statement coverage of 80% or more | ⬜ To do (measured: ETL 48%; web 27% overall, 96% of `src/lib`; components untested) |
 | Signed releases | ⬜ To do |
-| Input validation of untrusted input; hardening (e.g. security headers) | 🟡 Partly (security headers and nonce CSP in place; feed payloads not yet schema-validated) |
+| Input validation of untrusted input; hardening (e.g. security headers) | 🟡 Partly (search input bounded, feed links scheme-checked, security headers, nonce CSP, optional access gate, no default credentials; feed payloads not yet schema-validated) |
 
 **Gold**
 

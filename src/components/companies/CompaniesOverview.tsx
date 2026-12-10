@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { Crosshair } from "lucide-react";
 import { useFocus, focusDim } from "@/lib/focus";
 import { useIndustry } from "@/lib/industry-context";
+import { safeHref } from "@/lib/safe-href";
 import { INDUSTRY_LABEL, type Company, type CompanyMeta, type Scores, type Facility, type AlertItem } from "@/lib/types";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -153,7 +154,7 @@ export function CompaniesOverview({
               {alerts.slice(0, 7).map((a) => (
                 <li key={a.id} className="relative">
                   <span className="absolute top-1 -left-[21px] h-2.5 w-2.5 rounded-full" style={{ background: sevColor(a.severity) }} />
-                  <a href={a.href} className="block hover:opacity-80">
+                  <a href={safeHref(a.href) ?? undefined} className="block hover:opacity-80">
                     <div className="text-xs font-medium text-[var(--text)]">{a.title}</div>
                     <div className="mt-0.5 text-[10px] text-[var(--text-faint)]">{a.entity} · {a.ago}</div>
                   </a>

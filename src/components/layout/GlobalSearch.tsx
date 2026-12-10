@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { INDUSTRIES } from "@/lib/types";
+import { MAX_QUERY_LENGTH } from "@/lib/search";
 
 interface Hit { type: string; label: string; sub: string; href: string }
 interface Group { name: string; items: Hit[] }
@@ -54,6 +55,7 @@ export function GlobalSearch() {
       <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--text-faint)]" />
       <input
         type="text"
+        maxLength={MAX_QUERY_LENGTH}
         value={q}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useIndustry } from "@/lib/industry-context";
+import { safeHref } from "@/lib/safe-href";
 import { INDUSTRY_LABEL, INDUSTRIES, type AlertItem, type RiskLevel } from "@/lib/types";
 import { useFocus, focusDim } from "@/lib/focus";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -14,8 +15,9 @@ export function AlertsView({ alerts: allAlerts }: { alerts: AlertItem[] }) {
   const industry = useIndustry();
   // Alerts from the ETL are already industry-prefixed; seeded/fixture alerts use
   // bare paths like "/risk/policies". Prefix only the bare ones so both resolve.
-  const linkFor = (href: string) => {
-    if (!href.startsWith("/")) return href;
+  const linkFor = (raw: string) => {
+    const href = safeHref(raw);
+    if (href === null || !href.startsWith("/")) return href;
     const seg = href.split("/")[1];
     return (INDUSTRIES as readonly string[]).includes(seg) ? href : `/${industry}${href}`;
   };
@@ -57,9 +59,11 @@ export function AlertsView({ alerts: allAlerts }: { alerts: AlertItem[] }) {
                   <div className="text-[11px] text-[var(--text-faint)]">{a.entity} · {a.ago}</div>
                 </div>
               </div>
-              <Link href={linkFor(a.href)} className="shrink-0 text-xs text-[var(--accent)] hover:underline">
-                View asset →
-              </Link>
+              {linkFor(a.href) !== null && (
+                <Link href={linkFor(a.href)!} className="shrink-0 text-xs text-[var(--accent)] hover:underline">
+                  View asset →
+                </Link>
+              )}
             </li>
           ))}
           {alerts.length === 0 && <li className="py-6 text-center text-sm text-[var(--text-faint)]">No alerts at this severity.</li>}
