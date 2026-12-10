@@ -35,7 +35,9 @@ Every change in behaviour comes with tests:
 
 - ETL code gets a pytest test in `etl/tests/` (see `test_sources.py` and `test_seed_loader.py` for examples);
   a bug fix adds a test that fails without the fix.
-- Frontend logic in `src/lib/` gets a unit test next to the code.
+- Frontend logic in `src/lib/` gets a unit test next to the code. `npm test` runs with
+  `--conditions=react-server`, so modules that import `server-only` load in tests; see
+  `src/lib/provider.test.ts` for in-memory Redis/Postgres fakes (no services needed).
 
 Before opening a pull request, run what CI runs:
 

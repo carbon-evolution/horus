@@ -77,7 +77,7 @@ template over computed scores; no model is called and no prompt is built from fe
 | Weakness (OWASP 2021 / CWE) | Counter-measure | Evidence |
 |---|---|---|
 | Injection: SQL (A03, CWE-89) | All queries use bound parameters (`$1`, `%s`); identifiers are never built from input. The only f-string SQL is the test-database name in the test harness, derived from the local `DATABASE_URL`. | [`db.ts`](../src/lib/db.ts), [`real_loader.py`](../etl/real_loader.py), [`seed_loader.py`](../etl/seed_loader.py), [`entities.py`](../etl/entities.py), [`tests/conftest.py`](../etl/tests/conftest.py) |
-| Injection: XSS (A03, CWE-79) | Feed text is rendered as React text children, which are escaped. No `dangerouslySetInnerHTML`, `eval` or `new Function` in `src/`. Link targets in payloads are built by the ETL from fixed bases (relative app routes, `https://www.sec.gov/Archives/...`, the OpenDART viewer URL). | [`sec.py` `_sec_doc_url`](../etl/sources/sec.py), [`opendart.py`](../etl/sources/opendart.py), `grep -rn dangerouslySetInnerHTML src` returns nothing |
+| Injection: XSS (A03, CWE-79) | Feed text is rendered as React text children, which are escaped. No `dangerouslySetInnerHTML`, `eval` or `new Function` in `src/`. Link targets in payloads are built by the ETL from fixed bases (relative app routes, `https://www.sec.gov/Archives/...`, the OpenDART viewer URL), and the app re-checks them: `safeHref` renders only single-slash app paths and `https:` URLs without credentials, so a `javascript:`, `data:`, `http:` or protocol-relative link from a bad payload is dropped. | [`sec.py` `_sec_doc_url`](../etl/sources/sec.py), [`opendart.py`](../etl/sources/opendart.py), [`safe-href.ts`](../src/lib/safe-href.ts) + [`safe-href.test.ts`](../src/lib/safe-href.test.ts), `grep -rn dangerouslySetInnerHTML src` returns nothing |
 | Injection: OS command (CWE-78) | The one subprocess call uses a fixed argument list and no shell. | [`flows.py`](../etl/flows.py) (`["npm", "run", "dump:fixtures"]`) |
 | Unsafe deserialisation (A08, CWE-502) | YAML is read with `yaml.safe_load`; no `pickle`. Payloads are JSON. | [`entities.py`](../etl/entities.py) |
 | Broken access control (A01, CWE-284) | The app is read-only over public data, with no per-user permissions. The web app, Postgres and Redis listen on loopback by default. For network use an optional gate (`HORUS_BASIC_AUTH` / `HORUS_ACCESS_TOKEN`) covers every path; a warning is logged when the app is open and bound to, or reached through, a non-loopback address. | [`access.ts`](../src/lib/access.ts) + [`access.test.ts`](../src/lib/access.test.ts), [`proxy.ts`](../src/proxy.ts), [`instrumentation.ts`](../src/instrumentation.ts), [`docker-compose.yml`](../docker-compose.yml) |
@@ -89,14 +89,17 @@ template over computed scores; no model is called and no prompt is built from fe
 | Uncontrolled resource use (CWE-400) | Every direct `requests` call has a timeout (30 s default, 60 s for the DART ZIP; Yahoo goes through `yfinance`, which manages its own); responses are cached so a refetch does not hammer an API; GDELT calls are throttled. | [`base.py`](../etl/sources/base.py), [`gdelt.py`](../etl/sources/gdelt.py) |
 | XML external entities (A05, CWE-611) | The one XML document (OpenDART corp codes) is parsed with the standard library, which does not resolve external entities, and the bundled expat limits entity amplification. | [`opendart.py`](../etl/sources/opendart.py) |
 | Browser-side hardening: XSS second layer, clickjacking (A05, CWE-79, CWE-1021) | Every page gets a per-request nonce CSP from [`proxy.ts`](../src/proxy.ts): scripts only by nonce + `'strict-dynamic'` (no `'unsafe-inline'`/`'unsafe-eval'` in production), `script-src-attr 'none'`, `object-src 'none'`, `base-uri`/`form-action 'self'`, `frame-ancestors 'none'`, and `upgrade-insecure-requests` on HTTPS requests; images only from self and the two logo services. `style-src` keeps `'unsafe-inline'` because React style props and the 3D map's libraries inject styles without a nonce; CSS cannot run script. API responses get `default-src 'none'`. All responses send HSTS, `nosniff`, `strict-origin-when-cross-origin`, a deny-all `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin` and `X-Frame-Options: DENY`; `X-Powered-By` is off. Checked in a headless browser: no violations on the dashboards, and an injected non-nonce script is blocked. | [`csp.ts`](../src/lib/csp.ts) + [`csp.test.ts`](../src/lib/csp.test.ts), [`proxy.ts`](../src/proxy.ts), [`next.config.ts`](../next.config.ts) |
-| Improper input validation (CWE-20) | `industry` is checked against the `INDUSTRIES` allow-list in the layout and the search route; `q` is only used as a substring for in-memory filtering. | [`types.ts`](../src/lib/types.ts), [`search/route.ts`](../src/app/api/search/route.ts) |
+| Improper input validation (CWE-20, CWE-400) | `industry` is checked against the `INDUSTRIES` allow-list in the layout and the search route. `/api/search` answers 400 (before loading any data) for an unknown industry or a `q` longer than 64 characters; the search box has the same `maxLength`. `q` is only used as a lower-cased substring for in-memory filtering, never as a pattern or in a query. Property tests feed arbitrary strings to the parser. | [`search.ts`](../src/lib/search.ts) + [`search.test.ts`](../src/lib/search.test.ts), [`route.ts`](../src/app/api/search/route.ts) + [`route.test.ts`](../src/app/api/search/route.test.ts) |
 
 ## 5. Assurance activities
 
 - **CI on every pull request:** `npm audit`, ESLint, the node:test + fast-check property tests, the production
   build, and the ETL pytest suite against real Postgres 17 and Redis 7 services ([`ci.yml`](../.github/workflows/ci.yml)).
 - **Coverage:** CI prints statement coverage for both suites (c8 for `src/`, pytest-cov for `etl/`, see
-  [`etl/.coveragerc`](../etl/.coveragerc)). Measured on 2026-12-10: ETL 48%, web 0.17%. No threshold yet.
+  [`etl/.coveragerc`](../etl/.coveragerc)). Measured in CI on 2026-12-10: ETL 48%; web 27% of all of `src/`
+  (was 1.06%), 96% of `src/lib/` (was 4.31%). The `src/lib` figure includes the fixture data files, which are
+  covered just by being loaded; over the logic modules alone (excluding `data*.ts`, `types.ts`,
+  `company-domains.ts`, `world-land-path.ts`) it is 95%. React components are not unit-tested. No threshold yet.
 - **Static analysis:** CodeQL with the extended query suite; OpenSSF Scorecard ([`scorecard.yml`](../.github/workflows/scorecard.yml)).
 - **Secret and dependency scanning:** GitHub secret scanning with push protection; Dependabot alerts.
 
@@ -111,8 +114,8 @@ template over computed scores; no model is called and no prompt is built from fe
 2. **Feed payloads are not schema-validated.** The ETL writes what normalisers produce, and the app casts
    payloads to TypeScript types without runtime checks (`JSON.parse(cached) as T` in
    [`db.ts`](../src/lib/db.ts)). A malformed feed can break a page (R4 is met by try/except in the ETL, not by
-   validation). Link fields rely on the ETL building them from fixed bases; a check that every external `href`
-   is `https:` would harden this.
+   validation). Link fields are now checked at render time ([`safe-href.ts`](../src/lib/safe-href.ts)), but the
+   rest of each payload is still trusted as typed.
 3. **Local credentials.** Postgres and Redis passwords are now required (no defaults), but they sit in plain
    text in `.env`, in the containers' environment (`docker inspect`) and, for Redis, in the server's command line
    inside the container. Existing volumes keep whatever password they were created with until it is rotated
@@ -126,8 +129,9 @@ template over computed scores; no model is called and no prompt is built from fe
 7. **Process gaps.** Pull requests are project policy but not required by the branch rule, which also does not
    apply to admins. There is one maintainer (bus factor 1, see [GOVERNANCE.md](../GOVERNANCE.md)), so changes
    are not reviewed by a second person.
-8. **Low test coverage on the web side.** Only `src/lib/relative-time.ts` and `src/lib/csp.ts` have unit tests; the provider,
-   search route and components are exercised only by the build.
+8. **React components are untested.** `src/lib`, the proxy and the search route have unit tests (with in-memory
+   Redis/Postgres fakes), but the ~60 components under `src/components/` are exercised only by the build, so total
+   web coverage is 27%. There is no browser or end-to-end test in CI.
 9. **If an LLM is wired into `etl/ai/summary.py` later**, news headlines would flow into prompts. That would
    add prompt-injection and data-egress risks and must update this document.
 10. **CSP residuals.** `style-src` allows `'unsafe-inline'` (React style props; 3d-force-graph and

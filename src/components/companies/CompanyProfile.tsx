@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { useIndustry } from "@/lib/industry-context";
+import { safeHref } from "@/lib/safe-href";
 import {
   INDUSTRY_LABEL,
   type Company,
@@ -350,8 +351,8 @@ export function CompanyProfile({
                     <div className="truncate">{f.label}</div>
                     <div className="text-[11px] text-[var(--text-faint)]">{f.form} · {f.date}</div>
                   </div>
-                  {f.href && (
-                    <Link href={f.href} target="_blank" className="shrink-0 text-xs text-[var(--accent)] hover:underline">{f.form === "DART" ? "DART" : "EDGAR"} →</Link>
+                  {safeHref(f.href) && (
+                    <Link href={safeHref(f.href)!} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs text-[var(--accent)] hover:underline">{f.form === "DART" ? "DART" : "EDGAR"} →</Link>
                   )}
                 </li>
               ))}

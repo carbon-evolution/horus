@@ -20,6 +20,19 @@ HORUS has no tagged releases yet, so everything is under **Unreleased** on `main
 - The ETL test harness no longer falls back to the dev database (which `fresh_db` truncates) when it cannot
   create `<db>_test`.
 
+- **`/api/search` input limits** (#64). Unknown `industry` or a `q` over 64 characters is a 400 (empty
+  `groups` plus `error`) before any data is loaded; the search box has the same `maxLength`. The logic moved to
+  `src/lib/search.ts`.
+- **Feed links are scheme-checked** (#64). `safeHref` renders only app paths and `https:` URLs for filing and
+  alert links; anything else (`javascript:`, `data:`, `http:`, `//host`) is not rendered as a link.
+
+### Tests
+
+- Web unit tests for `src/lib` (provider over in-memory Redis/Postgres, dataset reader, fixtures integrity,
+  maritime routing, nav/logo tables, search, safeHref, env, access gate), the proxy and the search route (#63).
+  Web coverage in CI: 1.06% to 27% of `src/`, 4.31% to 96% of `src/lib`. `npm test` now runs with
+  `--conditions=react-server` so modules that import `server-only` can be tested.
+
 ### Upgrade notes
 
 **Action needed on an existing install.** After pulling, `docker compose` refuses to start until `.env` sets
