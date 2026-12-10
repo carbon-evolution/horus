@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to HORUS. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+HORUS has no tagged releases yet, so everything is under **Unreleased** on `main`.
+
+## Unreleased
+
+### Security
+
+- **No default credentials** (#61). `docker-compose.yml` requires `POSTGRES_PASSWORD` and `REDIS_PASSWORD`
+  from `.env` (it used to default the Postgres password to `scr`, and Redis had none). Redis now runs with
+  `requirepass`. `.env.example` holds `CHANGE_ME` placeholders. The ETL (`etl/config.py`) and the web app
+  (`src/lib/env.ts`) stop with a message naming the variable when `DATABASE_URL` or `REDIS_URL` is unset,
+  instead of a `KeyError` or a silent fallback.
+- **Optional access gate** (#62). `HORUS_BASIC_AUTH=user:password` or `HORUS_ACCESS_TOKEN` turns on a check in
+  `src/proxy.ts` for every request, including `/api` and prefetch requests, using a constant-time compare. A
+  malformed setting denies every request.
+- `npm run dev` / `npm start` listen on `127.0.0.1` by default (`HORUS_HOST` to change it), and the server
+  warns when it is open and bound to, or reached through, a non-loopback address.
+- The ETL test harness no longer falls back to the dev database (which `fresh_db` truncates) when it cannot
+  create `<db>_test`.
+
+### Upgrade notes
+
+**Action needed on an existing install.** After pulling, `docker compose` refuses to start until `.env` sets
+`POSTGRES_PASSWORD` and `REDIS_PASSWORD`. Postgres ignores `POSTGRES_PASSWORD` on an existing volume, so either
+set it to the password already in your `DATABASE_URL`, or rotate the password with `\password scr` in
+`docker exec -it scr_postgres psql -U scr -d scr_radar` and then update `POSTGRES_PASSWORD` and `DATABASE_URL`.
+Add `REDIS_PASSWORD` and put it in `REDIS_URL` (`redis://:<password>@127.0.0.1:6380`); update `.env.local` too if
+it sets either URL. Then `docker compose up -d` (recreates the containers and keeps the data volume) and
+`cd etl && ./.venv/bin/python warm.py`. Full steps: README, "Upgrading an existing install".
+
+If you reached the dashboard from another device, start it with `HORUS_HOST=0.0.0.0` and set an access gate.

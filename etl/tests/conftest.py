@@ -9,8 +9,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 # imported, so `fresh_db`'s truncate can never wipe the dev data the app reads.
 # Derives `<db>_test` from DATABASE_URL and creates it once if missing.
 import psycopg  # noqa: E402
+from dotenv import load_dotenv  # noqa: E402
 
-_base = os.environ.get("DATABASE_URL", "postgresql://scr:scr@localhost:5433/scr_radar")
+# Same source of settings as config.py, read first so the redirect below sees it.
+load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env")
+_base = os.environ.get("DATABASE_URL", "").strip()
+if not _base:
+    raise SystemExit("DATABASE_URL is not set: set it in .env or the environment to run the ETL tests.")
 if not _base.endswith("_test"):
     _admin = _base.rsplit("/", 1)[0] + "/postgres"
     _test_db = _base.rsplit("/", 1)[-1] + "_test"
@@ -18,10 +23,10 @@ if not _base.endswith("_test"):
         with psycopg.connect(_admin, autocommit=True) as _c:
             if not _c.execute("select 1 from pg_database where datname=%s", (_test_db,)).fetchone():
                 _c.execute(f'create database "{_test_db}"')
-    except Exception:
-        pass  # if creation fails, fall back to the base URL (tests may collide)
-    else:
-        os.environ["DATABASE_URL"] = _base.rsplit("/", 1)[0] + "/" + _test_db
+    except Exception as exc:
+        # Never fall back to the base database: fresh_db truncates its tables.
+        raise SystemExit(f"could not create the test database {_test_db!r}: {exc}") from exc
+    os.environ["DATABASE_URL"] = _base.rsplit("/", 1)[0] + "/" + _test_db
 
 import pytest  # noqa: E402
 import migrate  # noqa: E402
