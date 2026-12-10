@@ -94,7 +94,7 @@ test("every secret comparison goes through the injected constant-time compare", 
   assert.equal(checkAccess(`Bearer ${TOKEN}`, BEARER, () => false), "denied");
 });
 
-test("the default compare is crypto.timingSafeEqual over fixed-length digests", (t) => {
+test("the default compare is crypto.timingSafeEqual over fixed-length MACs", (t) => {
   const tse = t.mock.method(crypto, "timingSafeEqual");
   assert.equal(checkAccess(`Bearer ${TOKEN}`, BEARER), "allowed");
   assert.equal(checkAccess(`Bearer short`, BEARER), "denied"); // different length still compared

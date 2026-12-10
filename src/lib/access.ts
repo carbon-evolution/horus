@@ -9,9 +9,10 @@
 // Either credential is accepted when both are set. With neither set the app is
 // open, which is only meant for a localhost bind (see SECURITY.md).
 //
-// Secrets are compared with safeEqual: both sides are hashed to fixed-length
-// SHA-256 digests and compared with crypto.timingSafeEqual, so neither the
-// content nor the length of a guess shows in the response time. The user name
+// Secrets are compared with safeEqual: both sides are MACed to fixed-length
+// HMAC-SHA-256 values under a random per-process key and compared with
+// crypto.timingSafeEqual, so neither the content nor the length of a guess shows
+// in the response time. The user name
 // and password are both compared before the result is combined, so a wrong user
 // name takes as long as a wrong password.
 import crypto from "node:crypto";
@@ -57,11 +58,19 @@ export function gateEnabled(cfg: AccessConfig): boolean {
   return cfg.basic !== null || cfg.token !== null || cfg.error !== null;
 }
 
-/** Constant-time string equality (independent of where or whether lengths differ). */
+// Per-process random key for the comparison MACs below. Not a password store:
+// nothing is persisted, the MACs only give both sides the same fixed length.
+const COMPARE_KEY = crypto.randomBytes(32);
+
+/**
+ * Constant-time string equality ("double HMAC"): both sides become 32-byte
+ * HMAC-SHA-256 values under a random key, then crypto.timingSafeEqual compares
+ * them, so the time taken does not depend on the content or length of either.
+ */
 export function safeEqual(a: string, b: string): boolean {
-  const da = crypto.createHash("sha256").update(a, "utf8").digest();
-  const db = crypto.createHash("sha256").update(b, "utf8").digest();
-  return crypto.timingSafeEqual(da, db);
+  const ma = crypto.createHmac("sha256", COMPARE_KEY).update(a, "utf8").digest();
+  const mb = crypto.createHmac("sha256", COMPARE_KEY).update(b, "utf8").digest();
+  return crypto.timingSafeEqual(ma, mb);
 }
 
 export type AccessDecision = "open" | "allowed" | "denied" | "misconfigured";
