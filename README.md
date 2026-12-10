@@ -375,7 +375,7 @@ The next levels build on passing. Full criteria: [silver](https://www.bestpracti
 | Statement coverage measured in CI (pytest-cov for the ETL, c8 for the web app) | ✅ In place |
 | Statement coverage of 80% or more | ⬜ To do (measured: ETL 48%, web 0.17%) |
 | Signed releases | ⬜ To do |
-| Input validation of untrusted input; hardening (e.g. security headers) | 🟡 Partly |
+| Input validation of untrusted input; hardening (e.g. security headers) | 🟡 Partly (security headers and nonce CSP in place; feed payloads not yet schema-validated) |
 
 **Gold**
 
