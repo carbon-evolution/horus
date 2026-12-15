@@ -449,6 +449,10 @@ from sources.gdelt import normalize_yahoo_item, yahoo_news
 NOW = 1_765_800_000  # 2025-12-15T12:00:00Z
 
 
+def _no_cloud(ents, industry):
+    raise RuntimeError("GDELT_CLOUD_API_KEY not set")
+
+
 def _yitem_new(title, iso, provider="Motley Fool"):
     return {"id": "x", "content": {"title": title, "pubDate": iso, "provider": {"displayName": provider}}}
 
@@ -519,16 +523,120 @@ def test_run_falls_back_to_yahoo_when_gdelt_fails(monkeypatch):
     def gdelt_429(ents, industry):
         raise RuntimeError("429 Client Error: Too Many Requests")
     yahoo_items = [{"id": "n1", "company": "NVIDIA", "headline": "From Yahoo"}]
-    assert gdelt_mod.run("semiconductor", gdelt=gdelt_429, yahoo=lambda ents: yahoo_items) == {"news": yahoo_items}
+    assert gdelt_mod.run("semiconductor", cloud=_no_cloud, gdelt=gdelt_429, yahoo=lambda ents: yahoo_items) == {"news": yahoo_items}
     # GDELT reachable but nothing attributable → also falls back
-    assert gdelt_mod.run("semiconductor", gdelt=lambda e, i: [], yahoo=lambda ents: yahoo_items) == {"news": yahoo_items}
+    assert gdelt_mod.run("semiconductor", cloud=_no_cloud, gdelt=lambda e, i: [], yahoo=lambda ents: yahoo_items) == {"news": yahoo_items}
 
 
 def test_run_prefers_gdelt_and_fails_loudly_when_both_empty(monkeypatch):
     monkeypatch.setattr(gdelt_mod.entities, "load", lambda industry: [])
-    g = [{"id": "n1", "company": "X", "headline": "From GDELT"}]
+    g = [{"id": f"n{i}", "company": "X", "headline": f"From GDELT {i}", "date": f"2025-12-{10+i}"} for i in range(10)]
     called = []
-    assert gdelt_mod.run("ai", gdelt=lambda e, i: g, yahoo=lambda ents: called.append(1) or []) == {"news": g}
+    assert len(gdelt_mod.run("ai", cloud=_no_cloud, gdelt=lambda e, i: g, yahoo=lambda ents: called.append(1) or [])["news"]) == 10
     assert not called                                                 # Yahoo not touched when GDELT works
     with pytest.raises(RuntimeError, match="no news"):
-        gdelt_mod.run("ai", gdelt=lambda e, i: [], yahoo=lambda ents: [])
+        gdelt_mod.run("ai", cloud=_no_cloud, gdelt=lambda e, i: [], yahoo=lambda ents: [])
+
+
+# ── GDELT Cloud stories (#72) ─────────────────────────────────────────
+import sources.gdelt_cloud as gc
+
+
+class _Resp:
+    def __init__(self, status=200, body=None, cost=4):
+        self.status_code, self._body, self.headers = status, body or {"data": []}, {"x-quota-cost": str(cost)}
+        self.ok = status < 400
+
+    def json(self):
+        return self._body
+
+
+@pytest.fixture
+def cloud_env(monkeypatch, tmp_path):
+    monkeypatch.setattr(gc, "CACHE_DIR", tmp_path)
+    monkeypatch.setenv("GDELT_CLOUD_API_KEY", "test-key")
+    monkeypatch.setenv("GDELT_CLOUD_QU_BUDGET", "10")
+    return tmp_path
+
+
+def _story(title, date="2025-12-14", refs=(), domain="reuters.com"):
+    return {"title": title, "story_date": date, "processed_at": date + "T06:00:00Z",
+            "entity_refs": [{"name": r} for r in refs], "top_articles": [{"domain": domain}]}
+
+
+ENTS = [{"name": "NVIDIA"}, {"name": "SK hynix"}, {"name": "AMD"}]
+
+
+def test_cloud_normalize_credits_title_then_entity_links():
+    a = gc.normalize_story(_story("US indicts executive in Nvidia chip-smuggling case"), ENTS, now_epoch=NOW)
+    assert a["company"] == "NVIDIA" and a["impact"] == "high" and a["provider"] == "GDELT Cloud · reuters.com"
+    b = gc.normalize_story(_story("New wafer fab planned in Japan", refs=["SK hynix"]), ENTS)
+    assert b["company"] == "SK hynix"
+    assert gc.normalize_story(_story("Samdisk profits rise"), ENTS) is None       # whole-word only
+    assert gc.normalize_story({"title": "Nvidia", "story_date": None}, ENTS) is None
+
+
+def test_cloud_news_dedupes_caps_sorts():
+    stories = [_story(f"Nvidia story {i}", f"2025-12-1{i}") for i in range(7)] + \
+              [_story("AMD launches chip", "2025-12-13"), _story("AMD launches chip", "2025-12-12")]
+    out = gc.news(ENTS, "semiconductor", per_company=5, fetch=lambda ind: stories)
+    assert [n["company"] for n in out].count("NVIDIA") == 5
+    assert [n["headline"] for n in out].count("AMD launches chip") == 1
+    assert [n["date"] for n in out] == sorted((n["date"] for n in out), reverse=True)
+    assert [n["id"] for n in out] == [f"n{i}" for i in range(1, len(out) + 1)]
+
+
+def test_cloud_fetch_spends_within_budget_and_caches(cloud_env):
+    calls = []
+
+    def http(params, key):
+        calls.append((params, key))
+        return _Resp(body={"data": [_story("Nvidia news")]}, cost=4)
+    assert len(gc.fetch_stories("semiconductor", http_get=http)) == 1
+    assert gc.fetch_stories("semiconductor", http_get=http)                  # cache hit: no second call
+    assert len(calls) == 1 and calls[0][1] == "test-key" and calls[0][0]["limit"] == 100
+    assert gc.read_ledger()["used"] == 4
+    gc.fetch_stories("ai", http_get=http)                                     # 8 of 10 used
+    with pytest.raises(gc.Unavailable, match="budget"):
+        gc.fetch_stories("battery", http_get=http)                            # 8 + 4 > 10: refused
+    assert len(calls) == 2
+
+
+def test_cloud_fetch_stops_after_access_denied_and_hides_key(cloud_env):
+    def denied(params, key):
+        return _Resp(403, {"code": "PROGRAMMATIC_ACCESS_DENIED"}, cost=0)
+    with pytest.raises(gc.Unavailable) as e:
+        gc.fetch_stories("semiconductor", http_get=denied)
+    assert "PROGRAMMATIC_ACCESS_DENIED" in str(e.value) and "test-key" not in str(e.value)
+    with pytest.raises(gc.Unavailable, match="stopped earlier"):
+        gc.fetch_stories("ai", http_get=lambda p, k: pytest.fail("must not call again"))
+
+
+def test_cloud_fetch_without_key(cloud_env, monkeypatch):
+    monkeypatch.delenv("GDELT_CLOUD_API_KEY")
+    with pytest.raises(gc.Unavailable, match="not set"):
+        gc.fetch_stories("semiconductor", http_get=lambda p, k: pytest.fail("no call without key"))
+
+
+def test_run_prefers_cloud_then_falls_back(monkeypatch):
+    monkeypatch.setattr(gdelt_mod.entities, "load", lambda industry: ENTS)
+    c = [{"id": "n", "company": "NVIDIA", "headline": f"Cloud {i}", "date": f"2025-12-{10+i}"} for i in range(10)]
+    g = [{"id": "n", "company": "NVIDIA", "headline": f"GDELT {i}", "date": f"2025-12-{10+i}"} for i in range(10)]
+    out = gdelt_mod.run("semiconductor", cloud=lambda e, i: c, gdelt=lambda e, i: pytest.fail("x"),
+                        yahoo=lambda e: pytest.fail("x"))["news"]
+    assert {n["headline"] for n in out} == {f"Cloud {i}" for i in range(10)}   # later sources untouched
+    out = gdelt_mod.run("semiconductor", cloud=_no_cloud, gdelt=lambda e, i: g,
+                        yahoo=lambda e: pytest.fail("x"))["news"]
+    assert {n["headline"] for n in out} == {f"GDELT {i}" for i in range(10)}
+
+
+def test_run_tops_up_a_thin_feed_from_the_next_source(monkeypatch):
+    monkeypatch.setattr(gdelt_mod.entities, "load", lambda industry: ENTS)
+    c = [{"id": "x", "company": "NVIDIA", "headline": f"Cloud {i}", "date": f"2025-12-1{i}"} for i in range(3)]
+    y = [{"id": "y", "company": "AMD", "headline": "Cloud 1", "date": "2025-12-11"}] + \
+        [{"id": "y", "company": "AMD", "headline": f"Yahoo {i}", "date": f"2025-12-0{i}"} for i in range(9)]
+    out = gdelt_mod.run("semiconductor", cloud=lambda e, i: c, gdelt=_no_cloud, yahoo=lambda e: y)["news"]
+    heads = [n["headline"] for n in out]
+    assert len(out) == 12 and heads.count("Cloud 1") == 1               # topped up, deduplicated
+    assert heads[:3] == ["Cloud 2", "Cloud 1", "Cloud 0"]                 # newest first
+    assert [n["id"] for n in out] == [f"n{i}" for i in range(1, 13)]

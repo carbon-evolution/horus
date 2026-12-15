@@ -10,6 +10,7 @@ import re
 import time
 from datetime import datetime
 import entities
+from sources import gdelt_cloud
 from sources.base import get_json, ago
 
 log = logging.getLogger(__name__)
@@ -156,20 +157,39 @@ def _gdelt_news(ents: list[dict], industry: str) -> list[dict]:
     return items[:30]
 
 
-def run(industry: str = "semiconductor", gdelt=_gdelt_news, yahoo=yahoo_news) -> dict:
-    """GDELT first; Yahoo Finance per-ticker news when GDELT fails or yields
-    nothing attributable (#70). Raises only if both give nothing, so the runner
-    keeps the previous news rather than writing an empty feed."""
+MIN_ITEMS = 10  # top up from the next source when one yields fewer than this
+
+
+def run(industry: str = "semiconductor", gdelt=_gdelt_news, yahoo=yahoo_news,
+        cloud=gdelt_cloud.news) -> dict:
+    """GDELT Cloud (keyed, budgeted, #72), then the public GDELT DOC API, then
+    Yahoo Finance per-ticker news (#70). Sources are tried in order until at
+    least MIN_ITEMS headlines are collected (deduplicated, newest first, at most
+    30). Raises only if all give nothing, so the runner keeps the previous news
+    rather than writing an empty feed."""
     ents = entities.load(industry)
-    try:
-        items = gdelt(ents, industry)
-        if items:
-            return {"news": items}
-        reason = "no attributable articles"
-    except Exception as err:
-        reason = str(err)[:160]
-    log.warning("gdelt %s unavailable (%s); using Yahoo Finance news", industry, reason)
-    items = yahoo(ents)
+    items, seen, reasons = [], set(), []
+    for name, src in (("gdelt-cloud", lambda: cloud(ents, industry)),
+                      ("gdelt", lambda: gdelt(ents, industry)),
+                      ("yahoo", lambda: yahoo(ents))):
+        try:
+            got = src()
+        except Exception as err:
+            reasons.append(f"{name}: {str(err)[:160]}")
+            log.warning("news %s: %s unavailable (%s)", industry, name, str(err)[:160])
+            continue
+        new = [it for it in got if it["headline"].lower() not in seen]
+        seen.update(it["headline"].lower() for it in new)
+        items += new
+        log.info("news %s: %d items from %s", industry, len(new), name)
+        if not got:
+            reasons.append(f"{name}: no attributable articles")
+        if len(items) >= MIN_ITEMS:
+            break
     if not items:
-        raise RuntimeError(f"no news: GDELT unavailable ({reason}) and Yahoo Finance returned nothing")
+        raise RuntimeError("no news: " + "; ".join(reasons))
+    items.sort(key=lambda it: it.get("date") or "", reverse=True)
+    items = items[:30]
+    for k, it in enumerate(items, 1):
+        it["id"] = f"n{k}"
     return {"news": items}
