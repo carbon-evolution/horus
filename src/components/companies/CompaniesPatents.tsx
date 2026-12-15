@@ -68,14 +68,21 @@ export function CompaniesPatents({
   const domainTotals = patents.flatMap((p) => p.categories).reduce<Record<string, number>>((a, c) => ((a[c.name] = (a[c.name] ?? 0) + c.count), a), {});
   const topDomain = Object.entries(domainTotals).sort((a, b) => b[1] - a[1])[0];
 
-  // R&D investment (getResearch) joined to patent output, by company name.
-  const rndRows = patents
-    .map((p) => {
-      const r = research.find((x) => x.company.toLowerCase() === p.company.toLowerCase());
-      return r ? { company: p.company, rnd: num(r.rndExpense), rndPct: num(r.rndPctRevenue), patents: p.total } : null;
+  // R&D spend for EVERY tracked company with a reported R&D line (#112), with
+  // its stated patent count where it states one. Before, only companies with a
+  // patent count were plotted, so the intensity "leader" ignored most of them.
+  const rndVal = (r: ResearchRow) => r.rndUsdB ?? (r.rndExpense === "—" ? null : num(r.rndExpense));
+  const pctVal = (r: ResearchRow) => r.rndPct ?? (r.rndPctRevenue === "—" ? null : num(r.rndPctRevenue));
+  const rndRows = research
+    .filter((r) => rndVal(r) != null)
+    .map((r) => {
+      const p = patents.find((x) => x.company.toLowerCase() === r.company.toLowerCase());
+      return { company: r.company, rnd: rndVal(r) as number, rndPct: pctVal(r), patents: p ? p.total : null };
     })
-    .filter((r): r is NonNullable<typeof r> => r !== null);
-  const intensityLeader = [...rndRows].sort((a, b) => b.rndPct - a.rndPct)[0];
+    .sort((a, b) => b.rnd - a.rnd);
+  const intensityLeader = [...rndRows].filter((r) => r.rndPct != null).sort((a, b) => (b.rndPct as number) - (a.rndPct as number))[0];
+  const hasDomains = patents.some((p) => p.categories && p.categories.length > 0);
+  const notStated = research.filter((r) => !patents.some((p) => p.company.toLowerCase() === r.company.toLowerCase()));
 
   // HQ location per company → innovation map bubbles.
   const nameToId = new Map(companies.map((c) => [c.name.toLowerCase(), c.id]));
@@ -91,11 +98,11 @@ export function CompaniesPatents({
     ? `${patents.length} tracked ${INDUSTRY_LABEL[industry]} companies state their patent holdings in their latest SEC annual report. ` +
       (scopes.size > 1 ? "They count on different bases (worldwide, US only, patent families...), so the figures are shown side by side and not added up. " : "") +
       (leader ? `${leader.company} states the largest portfolio (${leader.total.toLocaleString()}, ${leader.scope ?? "USPTO"}). ` : "") +
-      (intensityLeader ? `${intensityLeader.company} runs the highest R&D intensity at ${intensityLeader.rndPct.toFixed(1)}% of revenue.` : "")
+      (intensityLeader ? `Across all ${rndRows.length} companies reporting R&D, ${intensityLeader.company} has the highest R&D intensity at ${(intensityLeader.rndPct as number).toFixed(1)}% of revenue.` : "")
     : `${totalPatents.toLocaleString()} granted patents across ${patents.length} tracked ${INDUSTRY_LABEL[industry]} companies (USPTO)` +
     (pendingKnown.length ? `, with ${totalPending.toLocaleString()} pending. ` : ". ") +
     (leader ? `${leader.company} leads the portfolio (${leader.total.toLocaleString()} patents). ` : "") +
-    (intensityLeader ? `${intensityLeader.company} runs the highest R&D intensity at ${intensityLeader.rndPct.toFixed(1)}% of revenue. ` : "") +
+    (intensityLeader ? `${intensityLeader.company} has the highest R&D intensity at ${(intensityLeader.rndPct as number).toFixed(1)}% of revenue. ` : "") +
     (topDomain ? `Innovation is concentrated in ${topDomain[0]}, the most-patented technology domain — a signal of where the next competitive edge is being built.` : "");
 
   return (
@@ -110,7 +117,9 @@ export function CompaniesPatents({
         )}
         <StatTile label="Stating Pending" value={pendingKnown.length ? (stated ? pendingKnown.length : totalPending.toLocaleString()) : "—"} icon="Clock" accent="#f59e0b" sub={stated && pendingKnown.length ? "companies" : undefined} />
         <StatTile label="Top Innovator" value={leader?.total.toLocaleString() ?? "—"} sub={leader?.company} icon="Award" accent="#a78bfa" />
-        <StatTile label="Lead Domain" value={topDomain?.[0] ?? "—"} icon="Cpu" accent="#34d399" />
+        {hasDomains
+          ? <StatTile label="Lead Domain" value={topDomain?.[0] ?? "—"} icon="Cpu" accent="#34d399" />
+          : <StatTile label="Top R&D Intensity" value={intensityLeader ? `${(intensityLeader.rndPct as number).toFixed(1)}%` : "—"} sub={intensityLeader?.company} icon="Cpu" accent="#34d399" />}
       </div>
 
       <AiInsight text={summary} />
@@ -123,7 +132,7 @@ export function CompaniesPatents({
           </Panel>
         )}
         {rndRows.length > 0 && (
-          <Panel title="R&D Investment vs Patent Output">
+          <Panel title="R&D Investment vs Stated Patents" action="TTM, company filings">
             <ResponsiveContainer width="100%" height={280}>
               <ComposedChart data={rndRows} margin={{ top: 6, right: 0, bottom: 4, left: -8 }}>
                 <XAxis dataKey="company" tick={{ fill: "#8695ab", fontSize: 10 }} interval={0} angle={-25} textAnchor="end" height={54} />
@@ -132,23 +141,26 @@ export function CompaniesPatents({
                 <Tooltip cursor={{ fill: "#ffffff", fillOpacity: 0.04 }} contentStyle={{ background: "#0d1420", border: "1px solid #1e2a3d", borderRadius: 8, fontSize: 12 }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Bar yAxisId="rnd" dataKey="rnd" name="R&D Spend ($B)" fill="#f59e0b" radius={[3, 3, 0, 0]} />
-                <Line yAxisId="pat" type="monotone" dataKey="patents" name="Active Patents" stroke="#38bdf8" strokeWidth={2} dot={{ r: 3 }} />
+                <Line yAxisId="pat" type="monotone" dataKey="patents" name="Stated patents" stroke="#38bdf8" strokeWidth={0} connectNulls={false} dot={{ r: 4 }} />
               </ComposedChart>
             </ResponsiveContainer>
           </Panel>
         )}
 
-        <Panel title="Patents Filed (TTM)">
+        {chart.length > 0 && (
+        <Panel title="Stated Patent Holdings" action="bases differ; not comparable one-to-one">
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={chart} margin={{ top: 6, right: 8, bottom: 4, left: -8 }}>
               <XAxis dataKey="company" tick={{ fill: "#8695ab", fontSize: 10 }} interval={0} angle={-25} textAnchor="end" height={54} />
               <YAxis tick={{ fill: "#5b6a80", fontSize: 10 }} />
               <Tooltip cursor={{ fill: "#ffffff", fillOpacity: 0.04 }} contentStyle={{ background: "#0d1420", border: "1px solid #1e2a3d", borderRadius: 8, fontSize: 12 }} />
-              <Bar dataKey="total" fill="#3b82f6" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="total" name="Patents stated" fill="#3b82f6" radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </Panel>
+        )}
 
+        {hasDomains && (
         <Panel title="Technology Domain Distribution" bodyClassName="space-y-3">
           {patents.slice(0, 5).map((p) => {
             const max = Math.max(...p.categories.map((c) => c.count), 1);
@@ -174,6 +186,7 @@ export function CompaniesPatents({
             <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#34d399]" />Packaging</span>
           </div>
         </Panel>
+        )}
       </div>
 
       <Panel title="Patent Portfolio" bodyClassName="overflow-x-auto" action={stated ? "company-stated counts, SEC annual reports" : undefined}>
@@ -209,6 +222,16 @@ export function CompaniesPatents({
                 </tr>
               );
             })}
+            {notStated.map((r) => (
+              <tr key={`ns-${r.company}`} className="border-t border-[var(--panel-border)] text-[var(--text-dim)]">
+                <td className="py-2"><CompanyLink name={r.company} /></td>
+                <td className="py-2 text-right">—</td>
+                <td className="py-2 text-right">—</td>
+                <td className="py-2 text-right tabular-nums">{r.rndExpense}</td>
+                <td className="py-2 text-right tabular-nums">{r.rndPctRevenue}</td>
+                <td className="py-2 text-[11px] text-[var(--text-faint)]">No patent count stated in an SEC annual report (or not an SEC filer); USPTO counts need the API key</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </Panel>

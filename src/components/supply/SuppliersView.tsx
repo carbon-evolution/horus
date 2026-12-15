@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Crosshair } from "lucide-react";
 import {
-  ScatterChart, Scatter, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer,
+  ScatterChart, Scatter, XAxis, YAxis, ZAxis, Tooltip, ResponsiveContainer, LabelList,
   ReferenceLine, ReferenceArea, Cell,
 } from "recharts";
 import { useIndustry } from "@/lib/industry-context";
@@ -115,14 +115,14 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Suppliers Tracked" value={profiles.length} icon="Users" accent="#a78bfa" />
         <StatTile label="High-Risk Suppliers" value={highRisk} icon="TriangleAlert" accent="#ef4444" />
-        <StatTile label="Sole-Source" value={soleSource} icon="Ban" accent="#f59e0b" />
+        <StatTile label="No Tracked Alternate" value={soleSource} icon="Ban" accent="#f59e0b" sub="in the curated link list" />
         <StatTile label="Most Depended-On" value={mostUsed?.buyers.length ?? 0} sub={mostUsed ? `${mostUsed.name} · buyers` : undefined} icon="Crosshair" accent="#38bdf8" />
       </div>
 
       {/* ── Supplier-risk matrix: dependent buyers × overall risk (#94) ── */}
       <Panel title="Supplier-Risk Matrix" action={`${scored.length} of ${profiles.length} suppliers scored`}>
         <div className="text-[11px] text-[var(--text-dim)]">
-          Each dot is a supplier · x = tracked buyers that depend on it · y = overall risk (mean of the sub-scores that have data) · colour = risk band · larger = sole-source (no fallback). Top-right = critical exposure. Spend is not shown: no public source.
+          Each dot is a supplier · x = tracked buyers that depend on it · y = overall risk (mean of the sub-scores that have data) · colour = risk band · larger = no alternate supplier in the curated link list (not proof of sole sourcing). Top-right = critical exposure. Spend is not shown: no public source.
         </div>
         <div className="mt-2 h-[300px] w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -145,7 +145,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                     <div className="rounded-lg border border-[var(--panel-border)] bg-[var(--bg)]/95 px-2.5 py-1.5 text-xs">
                       <div className="font-semibold">{p.name}</div>
                       <div className="text-[11px] text-[var(--text-dim)]">{p.x} buyer{p.x === 1 ? "" : "s"} · risk {p.y} ({p.inputs} of 5 inputs)</div>
-                      <div className="text-[11px] capitalize" style={{ color: p.color }}>{p.band} risk{p.sole ? " · sole-source" : ""}</div>
+                      <div className="text-[11px] capitalize" style={{ color: p.color }}>{p.band} risk{p.sole ? " · no tracked alternate" : ""}</div>
                     </div>
                   );
                 }}
@@ -156,6 +156,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                   <Cell key={s.name} fill={s.color} fillOpacity={selected?.name === s.name ? 1 : 0.7}
                     stroke={selected?.name === s.name ? "#e2e8f0" : "none"} strokeWidth={2} style={{ cursor: "pointer" }} />
                 ))}
+                <LabelList dataKey="name" position="right" style={{ fontSize: 10, fill: "#8b98b8" }} />
               </Scatter>
             </ScatterChart>
           </ResponsiveContainer>
@@ -184,7 +185,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                     <td className="py-2 pr-3">
                       <div className="flex items-center gap-1.5 font-medium">
                         {p.name}
-                        {p.dependency.soleSource && <span className="rounded bg-[#f8717122] px-1 text-[9px] font-semibold text-[#f87171]">SOLE</span>}
+                        {p.dependency.soleSource && <span className="rounded bg-[#f8717122] px-1 text-[9px] font-semibold text-[#f87171]" title="No other supplier of this input in the curated link list">NO ALT.</span>}
                       </div>
                       <div className="text-[10px] text-[var(--text-faint)]">{p.country ?? "country n/a"} · {p.products.slice(0, 2).join(", ")}</div>
                     </td>
@@ -234,7 +235,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                   <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">Dependency</div>
                   <div className="flex flex-wrap gap-1.5 text-[11px]">
                     <span className={`rounded px-1.5 py-0.5 ${selected.dependency.soleSource ? "bg-[#f8717133] text-[#f87171]" : "bg-[var(--panel-2)] text-[var(--text-dim)]"}`}>
-                      {selected.dependency.soleSource ? "Sole-source" : "Multi-source"}
+                      {selected.dependency.soleSource ? "No tracked alternate" : "Alternates tracked"}
                     </span>
                     <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[var(--text-dim)]">{selected.dependency.alternates} alternate(s)</span>
                   </div>

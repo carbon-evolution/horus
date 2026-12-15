@@ -72,11 +72,14 @@ export interface SankeyLink {
   source: number;
   target: number;
   value: number;
+  share?: number;      // producer share of supply (%) when value is a traded amount (#112)
+  noTrade?: boolean;   // no trade data for this producer / material: drawn dashed at minimum width
 }
 export interface SankeyData {
   nodes: SankeyNode[];
   links: SankeyLink[];
-  unit?: string; // e.g. "$B/yr" when link values are real trade volumes
+  unit?: string; // e.g. "$M imported in 2024" when link values are real trade volumes
+  basis?: string;
 }
 
 export interface FinancialSeriesPoint {
@@ -119,6 +122,9 @@ export interface ResearchRow {
   rndExpense: string;
   rndPctRevenue: string;
   patents: string;
+  rndUsdB?: number | null;   // etl/sources/research.py (#112): null when no R&D line is reported
+  rndPct?: number | null;
+  source?: string;
 }
 
 // --- Companies section ---
@@ -312,6 +318,7 @@ export interface FilingRelationship {
 export interface ProducerShare {
   country: string;
   share: number; // % of global output
+  tradeValueUsd?: number | null; // 2024 imports from this producer (UN Comtrade mirror, #112)
 }
 export interface MaterialRestriction { title: string; authority: string; }
 // Export measures notified to the WTO by the material's top producers (etl/sources/wto_qr.py, #104).
@@ -332,7 +339,12 @@ export interface RawMaterial {
   usedIn: string;
   source?: string;  // provenance of the producer shares (UN Comtrade HS code, or USGS/Statista estimate)
   // Deep intelligence (sources/materials_intel.py) — optional so un-enriched still types.
-  strategicImportance?: number;
+  strategicImportance?: number;   // removed (#112): was derived from a curated label
+  producerRisk?: { score: number; coveredShare: number; source: string } | null;
+  supplyRiskScore?: number | null;
+  riskMethod?: string;
+  curatedRisk?: RiskLevel;
+  trade?: { hs: string; year: number; importers: string; source: string; covers?: string | null };
   strategicLabel?: string;
   globalProduction?: string;
   topProducerShare?: number;   // share of the largest producer country (%)
@@ -437,7 +449,8 @@ export interface MarketSnapshot {
   decliners: number;           // 24h down
   avgYtdPct: number;           // mean YTD % across tracked companies
   top3ConcentrationPct: number; // share of total cap held by the 3 largest
-  topGainers: MarketMover[];   // best 24h movers
+  topGainers: MarketMover[];   // best 24h movers (only names that rose)
+  asOf?: string;
   topLosers: MarketMover[];    // worst 24h movers
   leaders: MarketLeader[];     // largest by market cap, with cap share
 }

@@ -26,7 +26,7 @@ export function MarketIntelView({ marketIntel: m }: { marketIntel: MarketIntel }
 
       {snap && (
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-          <Panel title="Sector Snapshot (live quotes)">
+          <Panel title="Sector Snapshot (live quotes)" action={snap.asOf ? `Yahoo Finance · ${snap.asOf}` : "Yahoo Finance"}>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <div className="text-[10px] uppercase tracking-wide text-[var(--text-faint)]">Total Market Cap</div>
@@ -59,6 +59,7 @@ export function MarketIntelView({ marketIntel: m }: { marketIntel: MarketIntel }
               <div>
                 <div className="mb-1 text-[10px] uppercase tracking-wide" style={{ color: "var(--pos)" }}>Gainers</div>
                 <ul className="space-y-1.5">
+                  {snap.topGainers.length === 0 && <li className="text-[var(--text-faint)]">No tracked name up</li>}
                   {snap.topGainers.map((c) => (
                     <li key={c.id} className="flex justify-between">
                       <span className="text-[var(--text-dim)]">{c.ticker || c.name}</span>
@@ -70,6 +71,7 @@ export function MarketIntelView({ marketIntel: m }: { marketIntel: MarketIntel }
               <div>
                 <div className="mb-1 text-[10px] uppercase tracking-wide" style={{ color: "var(--neg)" }}>Losers</div>
                 <ul className="space-y-1.5">
+                  {snap.topLosers.length === 0 && <li className="text-[var(--text-faint)]">No tracked name down</li>}
                   {snap.topLosers.map((c) => (
                     <li key={c.id} className="flex justify-between">
                       <span className="text-[var(--text-dim)]">{c.ticker || c.name}</span>

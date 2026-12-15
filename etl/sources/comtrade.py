@@ -107,9 +107,21 @@ def _rows(industry: str, code: str, reporters: str | None = None) -> list[dict]:
             if r.get("partnerDesc") not in (None, "World") and r.get("primaryValue")]
 
 
-def _producer_shares(industry: str, code: str) -> list[dict]:
-    """Top origin countries of an HS code, % of tracked world imports (mirror
-    data: importer-declared origins, robust to non-reporting exporters)."""
+IMPORTER_NAMES = "China, USA, Japan, South Korea, Germany, Belgium, Netherlands, India"
+# What a trade code measures when it is broader than the material (#112).
+HS_SCOPE = {
+    "811292": "HS 811292 also covers hafnium, indium, niobium and rhenium; gallium and germanium share it",
+    "854232": "HS 854232 is all memory chips, not only HBM",
+    "854231": "HS 854231 is all processors and controllers, not only GPUs",
+    "280429": "HS 280429 is all rare gases other than argon, not only neon",
+    "370790": "HS 370790 is photographic chemical preparations in general, not only photoresist",
+    "280530": "HS 280530 is rare-earth metals only (not oxides or compounds)",
+}
+TRADE_YEAR = 2024
+
+
+def _mirror_totals(code: str) -> dict[str, float]:
+    """USD imported by the importer panel from each origin country (mirror data)."""
     data = get_json(
         API, f"comtrade_mirror_{code}",
         params={"reporterCode": IMPORTER_PANEL, "period": "2024", "cmdCode": code,
@@ -123,6 +135,20 @@ def _producer_shares(industry: str, code: str) -> list[dict]:
             continue
         c = _short(origin)
         totals[c] = totals.get(c, 0.0) + r["primaryValue"]
+    return totals
+
+
+def trade_values(producers: list[dict], totals: dict[str, float]) -> list[dict]:
+    """Attach each producer's traded value (USD) from mirror totals (pure).
+    A producer the panel bought nothing from gets None, not 0."""
+    return [{**p, "tradeValueUsd": round(totals[p["country"]]) if totals.get(p.get("country")) else None}
+            for p in producers]
+
+
+def _producer_shares(industry: str, code: str) -> list[dict]:
+    """Top origin countries of an HS code, % of tracked world imports (mirror
+    data: importer-declared origins, robust to non-reporting exporters)."""
+    totals = _mirror_totals(code)
     grand = sum(totals.values())
     if not grand:
         return []
@@ -185,8 +211,24 @@ def run(industry: str = "semiconductor") -> dict:
                 m["source"] = f"UN Comtrade 2024 trade flows · HS {code.replace(',', '/')} (WITS)"
                 touched = True
                 continue
-        if not m.get("source"):
-            m["source"] = CURATED_SOURCE
+        if not m.get("source") or str(m.get("source")).startswith("Industry estimates"):
+            m["source"] = CURATED_SOURCE   # never verified against USGS / Statista
+            touched = True
+    # Traded value per producer for every material with an HS code, so the
+    # sourcing diagram can draw band thickness by quantity traded (#112).
+    from sources.wits_tariff import HS6
+    for m in materials:
+        code = MATERIAL_SOURCING.get(industry, {}).get(m.get("id")) or HS6.get(m.get("name", ""))
+        if not code or not m.get("topProducers"):
+            continue
+        try:
+            totals = _mirror_totals(code)
+        except Exception:  # noqa: BLE001 - keep the material without trade values
+            continue
+        if totals:
+            m["topProducers"] = trade_values(m["topProducers"], totals)
+            m["trade"] = {"hs": code.replace(",", "/"), "year": TRADE_YEAR, "importers": IMPORTER_NAMES,
+                          "source": "UN Comtrade (importer-declared origins)", "covers": HS_SCOPE.get(code)}
             touched = True
     if touched and materials:
         out["materials"] = materials
