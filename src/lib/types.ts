@@ -428,8 +428,11 @@ export interface SourceInfo {
   provides: string;
   cadence: string;
   lastSync: string;
-  status: "healthy" | "degraded" | "offline";
+  lastSyncAt?: string;
+  status: "healthy" | "degraded" | "offline" | "pending" | "curated";
   free: boolean;
+  kind?: "feed" | "curated";
+  note?: string;
 }
 export interface AlertItem {
   id: string;

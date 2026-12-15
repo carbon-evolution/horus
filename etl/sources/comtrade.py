@@ -67,7 +67,7 @@ MATERIAL_SOURCING = {
 # Mirror panel: shares come from what major importers DECLARE as origin, so
 # non-reporting exporters (e.g. DR Congo) still show up correctly.
 IMPORTER_PANEL = "156,842,392,410,276,56,528,699"  # CN,US,JP,KR,DE,BE,NL,IN
-CURATED_SOURCE = "Industry estimates — USGS · Statista"
+CURATED_SOURCE = "Curated estimate (not yet verified against USGS)"
 
 # Legacy freight lanes for the semiconductor table (chip trade, not materials).
 CHIP_COMMODITY = {"8542": ("Integrated Circuits", "sea"), "8486": ("Semiconductor Machinery", "air")}
