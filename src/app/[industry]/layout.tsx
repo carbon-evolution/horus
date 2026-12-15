@@ -16,9 +16,12 @@ export default async function IndustryLayout({
 }) {
   const { industry } = await params;
   if (!INDUSTRIES.includes(industry as Industry)) notFound();
-  const companies = await getCompanies(industry as Industry);
+  // Every industry's tracked companies, so names link across Industry Focus (#76).
+  const all = await Promise.all(INDUSTRIES.map(async (i) => ({ i, list: await getCompanies(i) })));
+  const companies = all.find((x) => x.i === industry)!.list;
+  const directory = all.flatMap(({ i, list }) => list.map((c) => ({ name: c.name, id: c.id, industry: i })));
   return (
-    <IndustryProvider industry={industry as Industry} companies={companies}>
+    <IndustryProvider industry={industry as Industry} companies={companies} directory={directory}>
       <AppShell>{children}</AppShell>
     </IndustryProvider>
   );

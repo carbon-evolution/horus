@@ -30,3 +30,31 @@ test("filing-only links rank own filing first, then confidence, then recency", (
   ]);
   assert.deepEqual(out.map((c) => c.name), ["Micron", "Fabrinet", "Wistron", "Rambus"]);
 });
+
+import { buildSupplyGraph, filingPair } from "./supply-network";
+
+const num = (s: string) => parseFloat(s.replace(/[^0-9.]/g, "")) || 1;
+
+test("filing links: upstream counterparts supply the company, downstream ones buy", () => {
+  assert.deepEqual(filingPair(fil("Micron", "company")), { supplier: "Micron", buyer: "NVIDIA" });
+  assert.deepEqual(filingPair({ ...fil("HP", "counterpart"), side: "downstream" }), { supplier: "NVIDIA", buyer: "HP" });
+});
+
+test("supply graph merges filing links without duplicating curated pairs", () => {
+  const g = buildSupplyGraph(
+    [edge("TSMC", "NVIDIA", "high")],
+    [fil("TSMC", "company"), fil("Micron", "company"), { ...fil("HP", "counterpart"), side: "downstream" }],
+    ["NVIDIA", "TSMC", "Micron"],
+    num,
+  );
+  assert.equal(g.links.length, 3);                                 // TSMC→NVIDIA once (curated)
+  const curated = g.links.find((l) => l.source === "TSMC")!;
+  assert.equal(curated.origin, "curated");
+  assert.equal(curated.risk, "high");
+  const hp = g.links.find((l) => l.target === "HP")!;
+  assert.equal(hp.origin, "filing");
+  assert.equal(hp.statedBy, "HP");                                 // HP's filing states it
+  assert.equal(hp.risk, undefined);                                // no invented risk
+  const group = Object.fromEntries(g.nodes.map((n) => [n.name, n.group]));
+  assert.deepEqual(group, { TSMC: "company", NVIDIA: "company", Micron: "company", HP: "customer" });
+});

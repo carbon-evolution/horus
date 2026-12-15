@@ -64,9 +64,10 @@ def display_name(raw: str, ents: list[dict]) -> str:
     for alias, name in ALIASES.items():
         if alias in low:
             return name
-    for e in ents:
-        if _words(e["name"], low):
-            return e["name"]
+    # Longest whole-word match wins ("SAMSUNG SDI CO" -> Samsung SDI, not Samsung).
+    hits = [e["name"] for e in ents if _words(e["name"], low)]
+    if hits:
+        return max(hits, key=len)
     name = raw.strip()
     for _ in range(3):
         name = _SUFFIX.sub("", name).strip(" ,.")
@@ -120,10 +121,26 @@ def _is_cached(company: dict) -> bool:
     return p.exists() and time.time() - p.stat().st_mtime < CACHE_DAYS * 86400
 
 
-def run(industry: str = "semiconductor", fetch_fn=fetch, previous=None) -> dict:
+def all_tracked() -> list[dict]:
+    """Tracked companies of every industry, for name mapping: a semiconductor
+    company's customer may be tracked under AI (e.g. Microsoft)."""
+    seen, out = set(), []
+    for ind in ("semiconductor", "ai", "battery"):
+        try:
+            for e in entities.load(ind):
+                if e["name"] not in seen:
+                    seen.add(e["name"])
+                    out.append(e)
+        except FileNotFoundError:
+            continue
+    return out
+
+
+def run(industry: str = "semiconductor", fetch_fn=fetch, previous=None, names=None) -> dict:
     """Refresh cached companies for free and at most MAX_NEW_PER_RUN new ones;
     companies not refreshed keep their previous rows."""
     ents = entities.load(industry)
+    known = names if names is not None else ents + [e for e in all_tracked() if e["name"] not in {x["name"] for x in ents}]
     prev = previous if previous is not None else (read_dataset(industry, "filingRelationships") or [])
     by_company: dict[str, list[dict]] = {}
     for it in prev:
@@ -146,7 +163,7 @@ def run(industry: str = "semiconductor", fetch_fn=fetch, previous=None) -> dict:
             continue
         if not cached:
             new_calls += 1
-        by_company[e["name"]] = normalize(rows, e, ents)
+        by_company[e["name"]] = normalize(rows, e, known)
     items = [it for name in sorted(by_company) for it in by_company[name]]
     log.info("relationships %s: %d rows for %d companies (%d new calls)",
              industry, len(items), sum(1 for v in by_company.values() if v), new_calls)

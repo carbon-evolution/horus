@@ -718,3 +718,11 @@ def test_relationships_fetch_uses_budgeted_cached_call(cloud_env):
     assert gr.fetch(NV, http_get=http)                                # 30-day cache: no second call
     assert calls == ["https://gdeltcloud.com/api/v2/entities/NVIDIA/relationships"] and gr.LIMIT == 50
     assert gr.gdelt_cloud.read_ledger()["used"] == 4
+
+
+def test_relationship_names_map_across_industries_longest_first():
+    known = REL_ENTS + [{"id": "microsoft", "name": "Microsoft"}, {"id": "samsung", "name": "Samsung"},
+                        {"id": "samsungsdi", "name": "Samsung SDI"}]
+    assert gr.display_name("MICROSOFT CORP", known) == "Microsoft"
+    assert gr.display_name("SAMSUNG SDI CO., LTD.", known) == "Samsung SDI"
+    assert gr.display_name("Samsung Electronics Co., LTD.", known) == "Samsung"

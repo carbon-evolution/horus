@@ -270,7 +270,7 @@ export interface TradeShipment {
 export interface GraphNode {
   id: string;
   name: string;
-  group: "company" | "supplier" | "material";
+  group: "company" | "supplier" | "customer" | "material"; // customer: untracked, only ever a buyer
   val: number;
 }
 export interface GraphLink {
@@ -281,6 +281,11 @@ export interface GraphLink {
   spend?: string;
   tier?: 1 | 2 | 3;
   risk?: RiskLevel;
+  // SEC-filing link (#76): no spend/risk; who states it and where.
+  origin?: "curated" | "filing";
+  document?: string;
+  url?: string | null;
+  statedBy?: string; // name of the company whose filing states it
 }
 export interface GraphData {
   nodes: GraphNode[];
