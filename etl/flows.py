@@ -15,7 +15,7 @@ import entities
 import real_loader
 from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
                      sec_facts, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
-                     risks, scores, supplier_intel, materials_intel, summary, derive)
+                     risks, scores, supplier_intel, materials_intel, summary, derive, registry)
 
 ROOT = Path(__file__).resolve().parent.parent
 INDUSTRIES = ["semiconductor", "ai", "battery"]
@@ -75,6 +75,10 @@ def fetch_all() -> dict:
             except Exception as exc:  # noqa: BLE001 — isolation is the point
                 status[key] = f"SKIPPED: {exc}"
                 log.warning("source %s skipped: %s", key, exc)
+    try:  # data-source registry from dataset timestamps (#98), after every source ran
+        status["_global.registry"] = real_loader.upsert_datasets("_global", registry.run("_global"))
+    except Exception as exc:  # noqa: BLE001
+        status["_global.registry"] = f"SKIPPED: {exc}"
     return status
 
 

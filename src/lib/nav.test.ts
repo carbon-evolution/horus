@@ -22,11 +22,10 @@ test("every sidebar link resolves to a page under src/app/[industry]", () => {
   }
 });
 
-test("DATA_SOURCES (sidebar) and SOURCES (Data Sources page) list the same feeds", () => {
-  assert.equal(DATA_SOURCES.length, SOURCES.length);
-  for (const name of DATA_SOURCES) {
-    assert.ok(SOURCES.some((s) => s.name.includes(name)), `${name} missing from SOURCES`);
-  }
+test("DATA_SOURCES lists only connected feeds, no duplicates; the page list is computed by the ETL", () => {
+  assert.equal(new Set(DATA_SOURCES).size, DATA_SOURCES.length);
+  assert.ok(!DATA_SOURCES.some((n) => /statista/i.test(n)), "Statista is not a connected feed");
+  assert.equal(SOURCES.length, 0); // filled by etl/sources/registry.py (#98)
 });
 
 test("every tracked company has a logo domain; local logos exist on disk", () => {

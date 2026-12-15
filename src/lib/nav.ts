@@ -66,16 +66,21 @@ export const NAV: NavGroup[] = [
 
 // Only feeds actually wired into the ETL (etl/sources/*). Keep in sync with
 // SOURCES in data-analytics.ts — no aspirational/unconnected feeds here.
+// Same names as etl/sources/registry.py (checked by etl/tests/test_sources.py, #98).
 export const DATA_SOURCES = [
   "Yahoo Finance",
   "SEC EDGAR",
-  "UN Comtrade (WITS)",
-  "GDELT",
-  "NIST NVD",
-  "Federal Register",
-  "Wikidata",
-  "PatentsView",
   "Korea DART",
-  "USGS",
-  "Statista",
+  "Eastmoney announcements",
+  "UN Comtrade",
+  "GDELT DOC",
+  "GDELT Cloud",
+  "Hacker News (Algolia)",
+  "NIST NVD + CISA KEV",
+  "THOTH cyber-news tracker",
+  "US Federal Register",
+  "World Bank WGI",
+  "INFORM Risk Index (EC JRC)",
+  "Wikidata",
+  "USPTO PatentsView",
 ];
