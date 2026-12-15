@@ -254,8 +254,15 @@ export interface PatentCategory {
 export interface PatentRow {
   company: string;
   total: number;
-  pending: number | null; // null until the applications endpoint is used (#90)
+  pending: number | null; // null when not stated
   categories: PatentCategory[];
+  // Company-stated counts from SEC annual reports (etl/sources/sec_patents.py, #100)
+  scope?: string;      // worldwide, US only, sum of stated regions, patent families, ...
+  asOf?: string;
+  form?: string;
+  url?: string;
+  statement?: string;
+  source?: string;
 }
 
 // --- Supply Chain section ---

@@ -73,6 +73,7 @@ export const DATA_SOURCES = [
   "Korea DART",
   "Eastmoney announcements",
   "UN Comtrade",
+  "World Bank WITS (TRAINS)",
   "GDELT DOC",
   "GDELT Cloud",
   "Hacker News (Algolia)",

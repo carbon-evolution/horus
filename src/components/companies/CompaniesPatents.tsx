@@ -1,4 +1,5 @@
 "use client";
+import { safeHref } from "@/lib/safe-href";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ComposedChart, Line, Legend } from "recharts";
 import { useIndustry } from "@/lib/industry-context";
 import { INDUSTRY_LABEL, type PatentRow, type ResearchRow, type Company, type Facility } from "@/lib/types";
@@ -59,6 +60,8 @@ export function CompaniesPatents({
   const chart = patents.map((p) => ({ company: p.company, total: p.total }));
 
   const totalPatents = patents.reduce((s, p) => s + p.total, 0);
+  const stated = patents.some((p) => p.scope);     // company statements: bases differ, so no grand total
+  const scopes = new Set(patents.map((p) => p.scope ?? "USPTO"));
   const pendingKnown = patents.filter((p) => p.pending != null);
   const totalPending = pendingKnown.reduce((s, p) => s + (p.pending ?? 0), 0);
   const leader = patents[0];
@@ -83,7 +86,12 @@ export function CompaniesPatents({
   });
 
   const summary = !patents.length
-    ? `No patent data yet for ${INDUSTRY_LABEL[industry]}. Patent counts will come from the USPTO API once its key is added; R&D spend below is from company filings.`
+    ? `No patent data yet for ${INDUSTRY_LABEL[industry]}. None of its tracked companies states a patent count in an SEC annual report; USPTO counts will follow once the API key is added. R&D spend below is from company filings.`
+    : stated
+    ? `${patents.length} tracked ${INDUSTRY_LABEL[industry]} companies state their patent holdings in their latest SEC annual report. ` +
+      (scopes.size > 1 ? "They count on different bases (worldwide, US only, patent families...), so the figures are shown side by side and not added up. " : "") +
+      (leader ? `${leader.company} states the largest portfolio (${leader.total.toLocaleString()}, ${leader.scope ?? "USPTO"}). ` : "") +
+      (intensityLeader ? `${intensityLeader.company} runs the highest R&D intensity at ${intensityLeader.rndPct.toFixed(1)}% of revenue.` : "")
     : `${totalPatents.toLocaleString()} granted patents across ${patents.length} tracked ${INDUSTRY_LABEL[industry]} companies (USPTO)` +
     (pendingKnown.length ? `, with ${totalPending.toLocaleString()} pending. ` : ". ") +
     (leader ? `${leader.company} leads the portfolio (${leader.total.toLocaleString()} patents). ` : "") +
@@ -95,8 +103,12 @@ export function CompaniesPatents({
       <PageHeader title="Research & Patents" subtitle={`${INDUSTRY_LABEL[industry]} · intellectual-property output and technology domains`} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label="Granted Patents" value={patents.length ? totalPatents.toLocaleString() : "—"} icon="FileText" accent="#38bdf8" sub={patents.length ? "USPTO" : "USPTO key pending"} />
-        <StatTile label="Pending" value={pendingKnown.length ? totalPending.toLocaleString() : "—"} icon="Clock" accent="#f59e0b" />
+        {stated ? (
+          <StatTile label="Companies Reporting" value={patents.length} icon="FileText" accent="#38bdf8" sub="stated in 10-K / 20-F" />
+        ) : (
+          <StatTile label="Granted Patents" value={patents.length ? totalPatents.toLocaleString() : "—"} icon="FileText" accent="#38bdf8" sub={patents.length ? "USPTO" : "USPTO key pending"} />
+        )}
+        <StatTile label="Stating Pending" value={pendingKnown.length ? (stated ? pendingKnown.length : totalPending.toLocaleString()) : "—"} icon="Clock" accent="#f59e0b" sub={stated && pendingKnown.length ? "companies" : undefined} />
         <StatTile label="Top Innovator" value={leader?.total.toLocaleString() ?? "—"} sub={leader?.company} icon="Award" accent="#a78bfa" />
         <StatTile label="Lead Domain" value={topDomain?.[0] ?? "—"} icon="Cpu" accent="#34d399" />
       </div>
@@ -164,7 +176,7 @@ export function CompaniesPatents({
         </Panel>
       </div>
 
-      <Panel title="Patent Portfolio" bodyClassName="overflow-x-auto">
+      <Panel title="Patent Portfolio" bodyClassName="overflow-x-auto" action={stated ? "company-stated counts, SEC annual reports" : undefined}>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-[11px] text-[var(--text-dim)]">
@@ -173,7 +185,7 @@ export function CompaniesPatents({
               <th className="pb-2 text-right font-medium">Pending</th>
               <th className="pb-2 text-right font-medium">R&D Spend</th>
               <th className="pb-2 text-right font-medium">R&D % Rev</th>
-              <th className="pb-2 font-medium">Top Domains</th>
+              <th className="pb-2 font-medium">{stated ? "Basis · as of" : "Top Domains"}</th>
             </tr>
           </thead>
           <tbody>
@@ -186,7 +198,14 @@ export function CompaniesPatents({
                   <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{p.pending != null ? p.pending.toLocaleString() : "—"}</td>
                   <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{r?.rndExpense ?? "—"}</td>
                   <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{r?.rndPctRevenue ?? "—"}</td>
-                  <td className="py-2 text-[var(--text-dim)]">{p.categories.map((c) => c.name).join(", ")}</td>
+                  <td className="py-2 text-[var(--text-dim)]">
+                    {p.scope ? (
+                      <span title={p.statement}>
+                        {p.scope} · {p.asOf}{" "}
+                        {p.url && safeHref(p.url) && <a href={safeHref(p.url)!} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">{p.form}</a>}
+                      </span>
+                    ) : p.categories.map((c) => c.name).join(", ") || "—"}
+                  </td>
                 </tr>
               );
             })}
