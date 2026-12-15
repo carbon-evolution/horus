@@ -726,3 +726,21 @@ def test_relationship_names_map_across_industries_longest_first():
     assert gr.display_name("MICROSOFT CORP", known) == "Microsoft"
     assert gr.display_name("SAMSUNG SDI CO., LTD.", known) == "Samsung SDI"
     assert gr.display_name("Samsung Electronics Co., LTD.", known) == "Samsung"
+
+
+def test_relationship_aliases_map_and_fetch(cloud_env):
+    alpha = {"id": "alphabet", "name": "Alphabet", "aliases": ["Google"]}
+    known = REL_ENTS + [alpha]
+    assert gr.display_name("GOOGLE LLC", known) == "Alphabet"
+    assert gr.display_name("Google Cloud Platform", known) == "Alphabet"
+    calls = []
+
+    def http(params, key, url=None):
+        calls.append(url)
+        items = [] if url.endswith("/Alphabet/relationships") else [_rel("SKYWORKS SOLUTIONS, INC.", "customer", "in")]
+        return _Resp(body={"data": {"relationships": {"items": items}}}, cost=2)
+    rows = gr.fetch(alpha, http_get=http)
+    assert [c.rsplit("/", 2)[1] for c in calls] == ["Alphabet", "Google"]          # name, then each alias
+    assert gr._is_cached(alpha)                                                      # both cached
+    out = gr.normalize(rows + [_rel("Google LLC", "supplier", "out")], alpha, known)
+    assert [(i["side"], i["counterpart"]) for i in out] == [("upstream", "Skyworks Solutions")]  # self dropped
