@@ -976,3 +976,74 @@ def test_ttm_row_needs_four_consecutive_quarters():
                                  "asOf": "2026-09-30", "source": "SEC/DART filings"}
     gap = [q("2025-06-30", 10), q("2026-03-31", 11), q("2026-06-30", 12), q("2026-09-30", 13)]
     assert ttm_row("X", gap) is None and ttm_row("X", pts[:3]) is None
+
+
+from sources import deals as DL
+
+
+def test_8k_section_classification_value_and_counterparty():
+    text = ("Table of Contents ITEM 1.01. ENTRY INTO A MATERIAL DEFINITIVE AGREEMENT. 3 ITEM 9.01 ... "
+            "ITEM 1.01. ENTRY INTO A MATERIAL DEFINITIVE AGREEMENT. On February 27, 2026, Amazon.com NV Investment "
+            "Holdings LLC, a wholly-owned subsidiary of Amazon.com, Inc., entered into an equity commitment letter "
+            "agreement with OpenAI Group PBC, pursuant to which it agreed to purchase shares of Series C Preferred "
+            "Stock for $50 billion. Item 9.01 Financial Statements")
+    body = DL.item_section(text, "1.01")
+    assert body.startswith("On February 27, 2026") and "Item 9.01" not in body
+    assert DL.classify_8k({"1.01", "7.01"}, body) == "Investment"
+    assert DL.money_usd(body) == 50e9 and DL.fmt_usd(50e9) == "$50.0B"
+    assert DL.counterparty(body, ["Amazon"], ["OpenAI", "Amazon"]) == "OpenAI"
+    assert DL.classify_8k({"1.01", "2.03"}, "a $20.0 billion senior unsecured term loan facility") == "Financing"
+    assert DL.classify_8k({"1.02"}, "") == "Agreement terminated"
+    assert DL.money_usd("no amounts here") is None and DL.fmt_usd(None) == "Undisclosed"
+    assert DL.money_usd("$750,000,000 notes and $1.25 billion notes") == 1.25e9
+
+
+def test_news_deal_filter_rejects_investment_advice():
+    assert DL.news_deal_type("Palantir Technologies Showcases New AI Partnerships and Real-World Uses") == "Partnership"
+    assert DL.news_deal_type("Tesla Stock Lost $273 Billion After SpaceX Merger Talks Collapsed. Is It a Buy Now?") is None
+    assert DL.news_deal_type("Time to Buy Meta?") is None
+    assert DL.news_deal_type("Is FSD Subscription Expansion Altering The Investment Case For Tesla (TSLA)?") is None
+    assert DL.news_deal_type("Nvidia to acquire Groq assets for $20 billion") == "Acquisition"
+    assert DL.news_deal_type("Samsung signs $16.5 billion chip supply contract with Tesla") == "Agreement"
+
+
+def test_counterparty_is_the_contracting_party_not_a_word_match():
+    nv = ("On August 17, 2026, NVIDIA Corporation announced a multi-year partnership with SB Energy Corp. to advance "
+          "a large-scale AI data center campus. An affiliate of OpenAI Group PBC will be the tenant.")
+    assert DL.counterparty(nv, ["NVIDIA"], ["Scale AI", "OpenAI", "NVIDIA"]) == "SB Energy Corp."
+    assert DL.classify_8k({"1.01"}, nv) == "Partnership"
+    amd = ("Warrant On February 23, 2026, in connection with a strategic arrangement between Advanced Micro Devices, "
+           "Inc. and Meta Platforms, Inc. governing the purchase of AMD Instinct GPU products by Meta, AMD issued a warrant.")
+    assert DL.counterparty(amd, ["AMD", "Advanced Micro Devices"], ["Meta", "AMD"]) == "Meta"
+    assert DL.classify_8k({"1.01"}, amd) == "Supply Agreement"
+    assert DL.classify_8k({"1.01"}, "On June 1, 2026, Alphabet entered into an Equity Distribution Agreement") == "Financing"
+    assert DL.classify_8k({"1.01"}, "the Board approved a Recapitalization and a stock dividend") in DL.NOT_A_DEAL
+
+
+def test_news_deal_must_be_the_companys_own():
+    item = lambda h: {"headline": h, "date": "2026-12-14T00:00:00Z", "provider": "X", "url": "u"}  # noqa: E731
+    msft = {"id": "microsoft", "name": "Microsoft"}
+    assert DL.news_deals(msft, [item("Apple Inks First Offshore Wind Deal, Trailing Microsoft, Alphabet and Amazon")],
+                         ["Alphabet", "Amazon"], "2026-01-01") == []
+    sdi = {"id": "samsungsdi", "name": "Samsung SDI"}
+    d = DL.news_deals(sdi, [item("Mercedes-Benz secures multi-year EV battery supply deal with Samsung SDI")],
+                      ["Samsung", "Samsung SDI"], "2026-01-01")
+    assert d and d[0]["counterparty"] is None and d[0]["type"] == "Agreement"
+    pan = {"id": "panasonic", "name": "Panasonic"}
+    assert DL.news_deals(pan, [item("Makita to Acquire Panasonic's Power Tool Business")], [], "2026-01-01")[0]["type"] == "Divestiture"
+    catl = {"id": "catl", "name": "CATL"}
+    d = DL.news_deals(catl, [item("Deepseek raises $15 bln in Tencent, CATL-backed funding round")], ["DeepSeek"], "2026-01-01")
+    assert d[0]["counterparty"] == "DeepSeek" and d[0]["valueUsd"] == 15e9
+    assert DL.news_deal_type("Forget ASML: Tokyo Electron Has More China Sales at Stake in the MATCH Act") is None
+    assert DL.news_deal_type("Palantir Billionaire Peter Thiel Buys an AI Index Fund") is None
+    assert DL.news_deal_type("A Small China Update Sends Tesla Stock 5% Higher After SpaceX Merger Collapse") is None
+
+
+def test_own_legal_name_and_longer_names_are_not_counterparties():
+    amd = ("in connection with a strategic arrangement between Advanced Micro Devices, Inc. (“AMD”) and Meta "
+           "Platforms, Inc. governing the purchase of AMD Instinct GPU products")
+    assert DL.counterparty(amd, ["AMD", "ADVANCED MICRO DEVICES"], ["Meta", "AMD"]) == "Meta"
+    sdi = {"id": "samsungsdi", "name": "Samsung SDI"}
+    d = DL.news_deals(sdi, [{"headline": "Samsung SDI to sell part of its stake in Samsung Display",
+                              "date": "2026-08-24T00:00:00Z"}], ["Samsung"], "2026-01-01")
+    assert d and d[0]["counterparty"] is None

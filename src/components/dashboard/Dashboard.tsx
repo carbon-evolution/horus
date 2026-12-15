@@ -61,7 +61,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
       {/* 4. Deals / suppliers / research */}
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
         <Panel title="Recent Deals & Partnerships" action="View All" className="xl:col-span-5" bodyClassName="overflow-x-auto">
-          <DealsTable deals={data.deals} />
+          <DealsTable deals={data.deals} limit={6} />
         </Panel>
         <Panel title="Top Suppliers by Spend" action="View All" className="xl:col-span-4">
           <TopSuppliers suppliers={data.suppliers} />
