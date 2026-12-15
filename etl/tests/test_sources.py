@@ -1311,3 +1311,22 @@ def test_wto_qr_export_measures_and_material():
     q = W.for_material({"name": "Gallium", "topProducers": [{"country": "Germany"}]}, lookup=lambda c, h: qrs)
     assert q["measures"][0]["country"] == "EU (for Germany)"
     assert W.for_material({"name": "CoWoS Packaging", "topProducers": [{"country": "Taiwan"}]}) is None
+
+
+def test_wto_eping_normalize_and_merge():
+    from sources import wto_eping as E
+    a = {"id": "122142", "area": "TBT", "notificationType": "Regular Notification", "distributionDate": "2026-12-10T00:00:00+00:00",
+         "commentDeadlineDate": "2027-02-08T00:00:00+00:00", "documentSymbol": " G/TBT/N/BRA/458/Add.4 ",
+         "notifyingMember": "Brazil", "title": "<p>Ordinance NO. 715</p>", "description": "<p>Amends &quot;marks&quot;</p>",
+         "productsFreeText": "Lead-acid batteries (HS 850710)", "hsCodes": [{"code": "850710"}, {"code": "850710"}]}
+    b = {"id": "1", "area": "TBT", "distributionDate": "2026-01-05T00:00:00+00:00", "documentSymbol": "", "title": "Old",
+         "hsCodes": [{"code": "8507.60"}]}
+    sps = {"id": "2", "area": "SPS", "distributionDate": "2026-12-12T00:00:00+00:00", "hsCodes": [{"code": "850710"}]}
+    loose = {"id": "3", "area": "TBT", "distributionDate": "2026-12-12T00:00:00+00:00", "hsCodes": [{"code": "0201"}]}
+    rows = E.merge([("8507", [b, a, sps, loose]), ("8542", [a])])
+    assert [r["id"] for r in rows] == ["122142", "1"]          # deduped, newest first
+    r = rows[0]
+    assert r["title"] == "Ordinance NO. 715" and r["summary"] == 'Amends "marks"'
+    assert r["date"] == "2026-12-10" and r["commentDeadline"] == "2027-02-08" and r["hsCodes"] == ["850710"]
+    assert r["matched"] == "8507" and r["url"] == "https://epingalert.org/en/Search?viewData=G/TBT/N/BRA/458/Add.4"
+    assert rows[1]["url"] is None and rows[1]["member"] == "—"
