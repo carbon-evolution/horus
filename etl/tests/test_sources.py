@@ -205,22 +205,6 @@ def test_compare_radar_uses_scores_only():
 
 
 
-from sources.facility_intel import build_facility, country_from_coords
-
-
-def test_facility_intel_country_and_risk():
-    assert country_from_coords(24.77, 121.02) == "Taiwan"
-    assert country_from_coords(33.45, -112.07) == "USA"
-    assert country_from_coords(32.79, 130.74) == "Japan"
-    f = {"id": "f1", "lat": 24.77, "lng": 121.02, "type": "fab", "status": "operating"}
-    out = build_facility(f)
-    assert out["country"] == "Taiwan" and out["nearestPort"] == "Port of Kaohsiung"
-    assert 0 <= out["aiRiskScore"] <= 100 and out["aiRiskBand"] in ("low", "medium", "high")
-    assert out["capacity"].startswith("High") and "process water" in out["waterIntensity"]
-    # a flagged site accrues a disruption note
-    assert "disruption" in " ".join(build_facility({**f, "status": "risk"})["recentDisruptions"]).lower()
-
-
 from sources.materials_intel import enrich_material
 
 
@@ -240,26 +224,38 @@ def test_enrich_material_deep_fields_and_restrictions():
     assert out["concentration"] == 90 and out["name"] == "Gallium"
 
 
-from sources.supplier_intel import build_profiles
+from sources.supplier_intel import build_profiles, top_suppliers
 
 
-def test_supplier_profiles_sole_source_and_tracked_scores():
+def test_supplier_profiles_only_sourced_numbers():
     edges = [
-        {"buyer": "TSMC", "supplier": "ASML", "tier": 1, "material": "EUV", "spend": "$12B", "risk": "medium"},
-        {"buyer": "TSMC", "supplier": "AMAT", "tier": 1, "material": "Etch", "spend": "$9B", "risk": "low"},
-        {"buyer": "Intel", "supplier": "AMAT", "tier": 1, "material": "Etch", "spend": "$4B", "risk": "low"},
+        {"buyer": "TSMC", "supplier": "ASML", "tier": 1, "material": "EUV"},
+        {"buyer": "TSMC", "supplier": "Applied Materials", "tier": 1, "material": "Etch"},
+        {"buyer": "Intel", "supplier": "Applied Materials", "tier": 1, "material": "Etch"},
+        {"buyer": "Intel", "supplier": "Mystery Co", "tier": 2, "material": "Gas"},
     ]
-    scores = {"asml": {"financial": 20, "cyber": 30, "esg": 40}}
-    profiles = build_profiles(edges, scores, {"asml": "asml"})
+    scores = {"asml": {"financial": 20, "cyber": 30, "esg": None}}
+    hz = {"Netherlands": 51, "USA": 70}.get
+    profiles = build_profiles(edges, scores, {"asml": "asml"}, hazard_of=hz)
     by = {p["name"]: p for p in profiles}
-    # ASML is the sole supplier of EUV -> sole-source; inherits its tracked scores
-    assert by["ASML"]["dependency"]["soleSource"] is True
-    assert by["ASML"]["risk"]["financial"] == 20 and by["ASML"]["companyId"] == "asml"
-    # ASML EUV has no alternates; AMAT Etch serves 2 buyers but is still the only Etch supplier
-    assert by["ASML"]["country"] == "Netherlands"
-    assert by["ASML"]["totalSpend"] == 12.0
-    for p in profiles:
-        assert 0 <= p["overallRisk"] <= 100 and p["overallBand"] in ("low", "medium", "high")
+    assert by["ASML"]["dependency"]["soleSource"] is True and by["ASML"]["tracked"] is True
+    assert by["ASML"]["risk"]["financial"] == 20 and by["ASML"]["risk"]["esg"] is None
+    assert by["ASML"]["risk"]["disaster"] == 51 and by["ASML"]["country"] == "Netherlands"
+    amat = by["Applied Materials"]   # untracked: no invented financial/cyber/esg
+    assert amat["risk"]["financial"] is None and amat["risk"]["cyber"] is None and amat["risk"]["disaster"] == 70
+    unknown = by["Mystery Co"]       # unknown country, untracked: nothing at all
+    assert unknown["overallRisk"] is None and unknown["overallBand"] is None and unknown["riskInputs"] == 0
+    assert "totalSpend" not in amat and "performance" not in amat
+    assert [r["name"] for r in top_suppliers(profiles)] == [p["name"] for p in profiles if p["overallRisk"] is not None][:5]
+
+
+def test_inform_parse_and_latest_workflow():
+    from sources import hazard as H
+    assert H.parse([{"Iso3": "JPN", "IndicatorScore": 8.3}, {"Iso3": "X", "IndicatorScore": None}]) == {"JPN": 83}
+    flows = [{"WorkflowId": 1, "Name": "INFORM Risk 2026", "WorkflowDate": "2026-01-01", "FlagGnaPublished": "x"},
+             {"WorkflowId": 2, "Name": "INFORM Risk Mid 2026", "WorkflowDate": "2026-08-07", "FlagGnaPublished": "y"},
+             {"WorkflowId": 3, "Name": "INFORM Severity", "WorkflowDate": "2026-09-01", "FlagGnaPublished": "z"}]
+    assert H.latest_workflow(lambda *a, **k: flows) == (2, "INFORM Risk Mid 2026")
 
 
 from ai.summary import generate as gen_summary

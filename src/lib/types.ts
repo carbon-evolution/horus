@@ -105,11 +105,13 @@ export interface Deal {
   evidence?: "filing" | "news";
 }
 
+// Highest-risk suppliers (etl/sources/supplier_intel.py, #94): no spend (no source).
 export interface Supplier {
   name: string;
   category: string;
-  spend: string;
-  risk: RiskLevel;
+  risk: RiskLevel | null;
+  overallRisk?: number;
+  buyers?: number;
 }
 
 export interface ResearchRow {
@@ -260,25 +262,25 @@ export interface PatentRow {
 // Supplier Intelligence profile (sources/supplier_intel.py).
 export interface SupplierProfile {
   name: string;
-  country: string;
+  country: string | null;
   companyId: string | null;   // set when the supplier is a tracked company
   tier: number;
   products: string[];
   buyers: string[];
-  totalSpend: number;         // USD billions
-  overallRisk: number;
-  overallBand: RiskLevel;
-  risk: { financial: number; cyber: number; esg: number; political: number; disaster: number };
-  dependency: { soleSource: boolean; singleRegion: boolean; alternates: number };
-  performance: { delivery: number; quality: number; leadTimeDays: number; capacityUtil: number };
+  tracked?: boolean;          // financial/cyber/ESG come from its own computed scores
+  overallRisk: number | null; // mean of the known sub-scores; null when none is known
+  overallBand: RiskLevel | null;
+  riskInputs?: number;
+  risk: { financial: number | null; cyber: number | null; esg: number | null; political: number | null; disaster: number | null };
+  dependency: { soleSource: boolean; alternates: number };
 }
 export interface SupplierEdge {
   buyer: string;
   supplier: string;
   tier: 1 | 2 | 3;
   material: string;
-  spend: string;
-  risk: RiskLevel;
+  risk?: RiskLevel | null;   // the supplier's computed risk band (#94)
+  source?: string;           // "curated"
 }
 // Supplier/customer stated in an SEC filing (etl/sources/gdelt_relationships.py, #74).
 export interface FilingRelationship {
@@ -344,10 +346,9 @@ export interface GraphLink {
   target: string; // buyer — depends on the supplier
   value: number;
   material?: string;
-  spend?: string;
   tier?: 1 | 2 | 3;
   risk?: RiskLevel;
-  // SEC-filing link (#76): no spend/risk; who states it and where.
+  // SEC-filing link (#76): no risk; who states it and where.
   origin?: "curated" | "filing";
   document?: string;
   url?: string | null;

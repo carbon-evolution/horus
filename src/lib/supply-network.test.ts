@@ -4,7 +4,7 @@ import { groupBy, mergeCounterparts } from "./supply-network";
 import type { FilingRelationship, SupplierEdge } from "./types";
 
 const edge = (supplier: string, buyer: string, risk: SupplierEdge["risk"], material = "Logic"): SupplierEdge =>
-  ({ supplier, buyer, risk, material, spend: "$1B", tier: 1 });
+  ({ supplier, buyer, risk, material, tier: 1 });
 const fil = (counterpart: string, statedBy: FilingRelationship["statedBy"], confidence = 0.98, lastSeen = "2026-02-25"): FilingRelationship =>
   ({ company: "NVIDIA", counterpart, side: "upstream", statedBy, document: "10-K Item 1 (Business)", url: "https://www.sec.gov/x", lastSeen, confidence, source: "SEC EDGAR via GDELT Cloud" });
 
@@ -33,7 +33,6 @@ test("filing-only links rank own filing first, then confidence, then recency", (
 
 import { buildSupplyGraph, filingPair } from "./supply-network";
 
-const num = (s: string) => parseFloat(s.replace(/[^0-9.]/g, "")) || 1;
 
 test("filing links: upstream counterparts supply the company, downstream ones buy", () => {
   assert.deepEqual(filingPair(fil("Micron", "company")), { supplier: "Micron", buyer: "NVIDIA" });
@@ -45,7 +44,6 @@ test("supply graph merges filing links without duplicating curated pairs", () =>
     [edge("TSMC", "NVIDIA", "high")],
     [fil("TSMC", "company"), fil("Micron", "company"), { ...fil("HP", "counterpart"), side: "downstream" }],
     ["NVIDIA", "TSMC", "Micron"],
-    num,
   );
   assert.equal(g.links.length, 3);                                 // TSMC→NVIDIA once (curated)
   const curated = g.links.find((l) => l.source === "TSMC")!;
@@ -60,7 +58,7 @@ test("supply graph merges filing links without duplicating curated pairs", () =>
 });
 
 test("partner rows stay off the directional supply graph", () => {
-  const g = buildSupplyGraph([], [{ ...fil("Lear", "counterpart"), side: "partner", kind: "partner" }, fil("Micron", "company")], ["NVIDIA"], num);
+  const g = buildSupplyGraph([], [{ ...fil("Lear", "counterpart"), side: "partner", kind: "partner" }, fil("Micron", "company")], ["NVIDIA"]);
   assert.deepEqual(g.links.map((l) => `${l.source}->${l.target}`), ["Micron->NVIDIA"]);
 });
 

@@ -48,11 +48,14 @@ def build_risks(ctx: dict) -> list[dict]:
         risks.append(_risk(cid, "geopolitical", f"Political instability in {country} (World Bank WGI {tension})",
                            tension, tension / 120, 1.2e8, [], [], 0.65,
                            f"Geo risk index ({country})"))
-    sole = [e for e in (ctx.get("supplierEdges") or []) if e.get("buyer") == name and e.get("risk") == "high"]
+    # Single source (#94): a material this buyer gets from exactly one supplier in the curated graph.
+    edges = ctx.get("supplierEdges") or []
+    sole = [e for e in edges if e.get("buyer") == name
+            and len({x["supplier"] for x in edges if x.get("buyer") == name and x["material"] == e["material"]}) == 1]
     if sole:
         mats = ", ".join(sorted({e["material"] for e in sole})[:3])
         risks.append(_risk(cid, "single-source", f"Single-source dependency: {mats}", 70, 0.5,
-                           6e7, [e["supplier"] for e in sole][:5], [], 0.6, "Supplier graph"))
+                           6e7, [e["supplier"] for e in sole][:5], [], 0.6, "Curated supplier graph"))
     hs = ctx.get("healthScore")
     if isinstance(hs, (int, float)) and hs < 55:
         risks.append(_risk(cid, "financial", f"Financial fragility (financial health {hs}/100 from reported statements)",

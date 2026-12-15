@@ -28,8 +28,8 @@ g._pgPool = {
 
 const company = (id: string, name: string, changeYtd = 1): Company =>
   ({ id, name, ticker: id.toUpperCase(), marketCap: "$1B", price: "1", change24h: 0, changeYtd });
-const edge = (supplier: string, buyer: string, material: string, spend: string): SupplierEdge =>
-  ({ supplier, buyer, material, spend, tier: 1, risk: "medium" });
+const edge = (supplier: string, buyer: string, material: string): SupplierEdge =>
+  ({ supplier, buyer, material, tier: 1, risk: "medium" });
 
 beforeEach(() => { rows.clear(); cache.clear(); sqlReads = 0; });
 
@@ -104,27 +104,27 @@ test("getFinancialsTTM returns reported quarters only; health reaches the compan
   assert.equal(await P.getFinancialCheck("ai", "meta"), null);
 });
 
-test("getSupplyGraph builds nodes once per name, weights them by spend, links supplier -> buyer", async () => {
+test("getSupplyGraph builds nodes once per name, one unit per link, links supplier -> buyer", async () => {
   rows.set("semiconductor/companies", [company("nvidia", "NVIDIA"), company("tsmc", "TSMC")]);
   rows.set("semiconductor/supplierEdges", [
-    edge("TSMC", "NVIDIA", "CoWoS", "$12.5B"),
-    edge("SK hynix", "NVIDIA", "HBM", "$8B"),
-    edge("ASML", "TSMC", "EUV", "n/a"), // unparseable spend counts as 1
+    edge("TSMC", "NVIDIA", "CoWoS"),
+    edge("SK hynix", "NVIDIA", "HBM"),
+    edge("ASML", "TSMC", "EUV"),
   ]);
   const { nodes, links } = await P.getSupplyGraph("semiconductor");
   const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
   assert.equal(nodes.length, 4);
   assert.equal(byId["NVIDIA"].group, "company");
   assert.equal(byId["SK hynix"].group, "supplier");
-  assert.equal(byId["NVIDIA"].val, 1 + 12.5 + 8);
-  assert.equal(byId["TSMC"].val, 1 + 12.5 + 1);
-  assert.deepEqual(links.map((l) => [l.source, l.target, l.value]), [["TSMC", "NVIDIA", 12.5], ["SK hynix", "NVIDIA", 8], ["ASML", "TSMC", 1]]);
+  assert.equal(byId["NVIDIA"].val, 1 + 1 + 1);
+  assert.equal(byId["TSMC"].val, 1 + 1 + 1);
+  assert.deepEqual(links.map((l) => [l.source, l.target, l.value]), [["TSMC", "NVIDIA", 1], ["SK hynix", "NVIDIA", 1], ["ASML", "TSMC", 1]]);
 });
 
 test("getSupplierMaterialSankey keeps supplier and buyer columns distinct", async () => {
-  rows.set("ai/supplierEdges", [edge("TSMC", "NVIDIA", "CoWoS", "$10B"), edge("NVIDIA", "TSMC", "GPUs", "$2B")]);
+  rows.set("ai/supplierEdges", [edge("TSMC", "NVIDIA", "CoWoS"), edge("NVIDIA", "TSMC", "GPUs")]);
   const s = await P.getSupplierMaterialSankey("ai");
-  assert.equal(s.unit, "$B/yr");
+  assert.equal(s.unit, "links");
   const names = s.nodes.map((n) => n.name);
   assert.deepEqual(names, ["TSMC", "CoWoS", "NVIDIA ", "NVIDIA", "GPUs", "TSMC "]);
   assert.equal(new Set(names).size, names.length);

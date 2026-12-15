@@ -475,7 +475,7 @@ export function RawMaterialsSankey({ data: raw, variant = "country", compact = f
         })}
       </div>
       <div className="mt-1 shrink-0 text-[10px] text-[var(--text-faint)]">
-        Line thickness ∝ {variant === "company" ? "annual spend" : "share of supply"}{data.unit ? ` (${data.unit})` : ""} · {compact ? "click a material to trace it · open Trade & Shipments for detail" : "drag to reposition · click any node for details"}
+        Line thickness ∝ {variant === "company" ? "number of curated supply links" : "share of supply"}{data.unit ? ` (${data.unit})` : ""} · {compact ? "click a material to trace it · open Trade & Shipments for detail" : "drag to reposition · click any node for details"}
       </div>
     </div>
   );

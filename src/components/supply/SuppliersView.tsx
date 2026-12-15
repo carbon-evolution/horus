@@ -21,9 +21,16 @@ const riskColor = (v: number) => (v >= 66 ? "#ef4444" : v >= 40 ? "#f59e0b" : "#
 const BAND_COLOR: Record<RiskLevel, string> = { high: "#ef4444", medium: "#f59e0b", low: "#34d399" };
 const RISK_KEYS = ["financial", "cyber", "esg", "political", "disaster"] as const;
 
-type SortKey = "name" | "spend" | "risk" | "tier" | "delivery";
+type SortKey = "name" | "buyers" | "risk" | "tier";
 
-function Bar({ label, value }: { label: string; value: number }) {
+function Bar({ label, value }: { label: string; value: number | null }) {
+  if (value === null)
+    return (
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="capitalize text-[var(--text-dim)]">{label}</span>
+        <span className="text-[var(--text-faint)]" title="No sourced value for this supplier">no data</span>
+      </div>
+    );
   return (
     <div>
       <div className="flex items-center justify-between text-[11px]">
@@ -48,10 +55,9 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
   const sorted = useMemo(() => {
     const val = (p: SupplierProfile): number | string =>
       sortKey === "name" ? p.name
-      : sortKey === "spend" ? p.totalSpend
+      : sortKey === "buyers" ? p.buyers.length
       : sortKey === "tier" ? p.tier
-      : sortKey === "delivery" ? p.performance.delivery
-      : p.overallRisk;
+      : p.overallRisk ?? -1;
     return [...profiles].sort((a, b) => {
       const av = val(a), bv = val(b);
       if (typeof av === "string") return sortDir * av.localeCompare(bv as string);
@@ -68,14 +74,14 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
   // headline stats
   const highRisk = profiles.filter((p) => p.overallBand === "high").length;
   const soleSource = profiles.filter((p) => p.dependency.soleSource).length;
-  const totalSpend = profiles.reduce((s, p) => s + p.totalSpend, 0);
-  const topExposure = profiles.reduce((a, b) => (b.totalSpend > a.totalSpend ? b : a), profiles[0]);
+  const mostUsed = profiles.reduce((a, b) => (b.buyers.length > a.buyers.length ? b : a), profiles[0]);
+  const scored = profiles.filter((p) => p.overallRisk !== null && p.overallBand !== null);
 
-  const maxSpend = Math.max(1, ...profiles.map((p) => p.totalSpend));
-  const spendThresh = maxSpend * 0.5;
-  const scatter = profiles.map((p) => ({
-    name: p.name, x: p.totalSpend, y: p.overallRisk,
-    z: p.dependency.soleSource ? 2 : 1, color: BAND_COLOR[p.overallBand], band: p.overallBand, sole: p.dependency.soleSource,
+  const maxBuyers = Math.max(2, ...profiles.map((p) => p.buyers.length));
+  const buyersThresh = maxBuyers / 2;
+  const scatter = scored.map((p) => ({
+    name: p.name, x: p.buyers.length, y: p.overallRisk as number, inputs: p.riskInputs ?? 0,
+    z: p.dependency.soleSource ? 2 : 1, color: BAND_COLOR[p.overallBand as RiskLevel], band: p.overallBand, sole: p.dependency.soleSource,
   }));
 
   // A plain function, not a component: rendering <Arrow /> from a value
@@ -110,22 +116,22 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
         <StatTile label="Suppliers Tracked" value={profiles.length} icon="Users" accent="#a78bfa" />
         <StatTile label="High-Risk Suppliers" value={highRisk} icon="TriangleAlert" accent="#ef4444" />
         <StatTile label="Sole-Source" value={soleSource} icon="Ban" accent="#f59e0b" />
-        <StatTile label="Top Exposure" value={`$${topExposure?.totalSpend ?? 0}B`} sub={topExposure?.name} icon="Crosshair" accent="#38bdf8" />
+        <StatTile label="Most Depended-On" value={mostUsed?.buyers.length ?? 0} sub={mostUsed ? `${mostUsed.name} · buyers` : undefined} icon="Crosshair" accent="#38bdf8" />
       </div>
 
-      {/* ── Supplier-risk matrix: spend (exposure) × overall risk ── */}
-      <Panel title="Supplier-Risk Matrix" action={`total spend $${totalSpend.toFixed(0)}B`}>
+      {/* ── Supplier-risk matrix: dependent buyers × overall risk (#94) ── */}
+      <Panel title="Supplier-Risk Matrix" action={`${scored.length} of ${profiles.length} suppliers scored`}>
         <div className="text-[11px] text-[var(--text-dim)]">
-          Each dot is a supplier · x = annual spend (financial exposure) · y = overall risk · colour = risk band · larger = sole-source (no fallback). Top-right = critical exposure.
+          Each dot is a supplier · x = tracked buyers that depend on it · y = overall risk (mean of the sub-scores that have data) · colour = risk band · larger = sole-source (no fallback). Top-right = critical exposure. Spend is not shown: no public source.
         </div>
         <div className="mt-2 h-[300px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ScatterChart margin={{ top: 12, right: 20, bottom: 28, left: 8 }}>
-              <ReferenceArea x1={spendThresh} x2={maxSpend} y1={66} y2={100} fill="#ef4444" fillOpacity={0.06} />
-              <ReferenceLine x={spendThresh} stroke="#334155" strokeDasharray="3 3" />
+              <ReferenceArea x1={buyersThresh} x2={maxBuyers} y1={66} y2={100} fill="#ef4444" fillOpacity={0.06} />
+              <ReferenceLine x={buyersThresh} stroke="#334155" strokeDasharray="3 3" />
               <ReferenceLine y={66} stroke="#334155" strokeDasharray="3 3" />
-              <XAxis type="number" dataKey="x" name="Spend" domain={[0, Math.ceil(maxSpend)]} unit="B"
-                tick={{ fontSize: 11, fill: "#8b98b8" }} label={{ value: "Annual spend ($B) →", position: "bottom", fontSize: 11, fill: "#64748b" }} />
+              <XAxis type="number" dataKey="x" name="Buyers" domain={[0, maxBuyers]} allowDecimals={false}
+                tick={{ fontSize: 11, fill: "#8b98b8" }} label={{ value: "Dependent buyers →", position: "bottom", fontSize: 11, fill: "#64748b" }} />
               <YAxis type="number" dataKey="y" name="Risk" domain={[0, 100]}
                 tick={{ fontSize: 11, fill: "#8b98b8" }} label={{ value: "Overall risk ↑", angle: -90, position: "insideLeft", fontSize: 11, fill: "#64748b" }} />
               <ZAxis type="number" dataKey="z" range={[90, 340]} />
@@ -138,7 +144,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                   return (
                     <div className="rounded-lg border border-[var(--panel-border)] bg-[var(--bg)]/95 px-2.5 py-1.5 text-xs">
                       <div className="font-semibold">{p.name}</div>
-                      <div className="text-[11px] text-[var(--text-dim)]">${p.x}B spend · risk {p.y}</div>
+                      <div className="text-[11px] text-[var(--text-dim)]">{p.x} buyer{p.x === 1 ? "" : "s"} · risk {p.y} ({p.inputs} of 5 inputs)</div>
                       <div className="text-[11px] capitalize" style={{ color: p.color }}>{p.band} risk{p.sole ? " · sole-source" : ""}</div>
                     </div>
                   );
@@ -164,9 +170,9 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
               <tr className="text-left text-[11px] text-[var(--text-dim)]">
                 <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("name")}>Supplier{arrow("name")}</th>
                 <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("tier")}>Tier{arrow("tier")}</th>
-                <th className="cursor-pointer pb-2 pr-3 text-right font-medium" onClick={() => toggleSort("spend")}>Spend{arrow("spend")}</th>
+                <th className="cursor-pointer pb-2 pr-3 text-right font-medium" onClick={() => toggleSort("buyers")}>Buyers{arrow("buyers")}</th>
                 <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("risk")}>Overall risk{arrow("risk")}</th>
-                <th className="cursor-pointer pb-2 text-right font-medium" onClick={() => toggleSort("delivery")}>Delivery{arrow("delivery")}</th>
+                <th className="pb-2 text-right font-medium" title="Sub-scores with a sourced value (financial, cyber, ESG, political, disaster)">Inputs</th>
               </tr>
             </thead>
             <tbody>
@@ -180,19 +186,21 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                         {p.name}
                         {p.dependency.soleSource && <span className="rounded bg-[#f8717122] px-1 text-[9px] font-semibold text-[#f87171]">SOLE</span>}
                       </div>
-                      <div className="text-[10px] text-[var(--text-faint)]">{p.country} · {p.products.slice(0, 2).join(", ")}</div>
+                      <div className="text-[10px] text-[var(--text-faint)]">{p.country ?? "country n/a"} · {p.products.slice(0, 2).join(", ")}</div>
                     </td>
                     <td className="py-2 pr-3"><span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[11px] text-[var(--text-dim)]">T{p.tier}</span></td>
-                    <td className="py-2 pr-3 text-right tabular-nums">${p.totalSpend}B</td>
+                    <td className="py-2 pr-3 text-right tabular-nums">{p.buyers.length}</td>
                     <td className="py-2 pr-3">
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[var(--panel-2)]">
-                          <div className="h-full rounded-full" style={{ width: `${p.overallRisk}%`, background: riskColor(p.overallRisk) }} />
+                      {p.overallRisk === null ? <span className="text-[11px] text-[var(--text-faint)]">no data</span> : (
+                        <div className="flex items-center gap-2">
+                          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[var(--panel-2)]">
+                            <div className="h-full rounded-full" style={{ width: `${p.overallRisk}%`, background: riskColor(p.overallRisk) }} />
+                          </div>
+                          <span className="tabular-nums text-[11px]" style={{ color: riskColor(p.overallRisk) }}>{p.overallRisk}</span>
                         </div>
-                        <span className="tabular-nums text-[11px]" style={{ color: riskColor(p.overallRisk) }}>{p.overallRisk}</span>
-                      </div>
+                      )}
                     </td>
-                    <td className="py-2 text-right tabular-nums" style={{ color: p.performance.delivery >= 95 ? "var(--risk-low)" : p.performance.delivery >= 90 ? "var(--text)" : "var(--risk-med)" }}>{p.performance.delivery}%</td>
+                    <td className="py-2 text-right tabular-nums text-[11px] text-[var(--text-dim)]">{p.riskInputs ?? 0}/5</td>
                   </tr>
                 );
               })}
@@ -207,9 +215,11 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-lg font-bold">{selected.companyId ? <CompanyLink name={selected.name} /> : selected.name}</div>
-                  <div className="text-xs text-[var(--text-dim)]">{selected.country} · Tier {selected.tier} · ${selected.totalSpend}B annual spend</div>
+                  <div className="text-xs text-[var(--text-dim)]">{selected.country ?? "country n/a"} · Tier {selected.tier}{selected.tracked ? " · tracked company" : ""}</div>
                 </div>
-                <RiskBadge level={selected.overallBand} label={`Overall Risk: ${selected.overallRisk}`} />
+                {selected.overallBand && selected.overallRisk !== null
+                  ? <RiskBadge level={selected.overallBand} label={`Overall Risk: ${selected.overallRisk}`} />
+                  : <span className="text-xs text-[var(--text-faint)]">Overall risk: no data</span>}
               </div>
 
               <div>
@@ -227,16 +237,6 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                       {selected.dependency.soleSource ? "Sole-source" : "Multi-source"}
                     </span>
                     <span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[var(--text-dim)]">{selected.dependency.alternates} alternate(s)</span>
-                    {selected.dependency.singleRegion && <span className="rounded bg-[#f59e0b33] px-1.5 py-0.5 text-[#f59e0b]">Single-region</span>}
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">Performance</div>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-[var(--text-dim)]">
-                    <span>Delivery <b className="text-[var(--text)]">{selected.performance.delivery}%</b></span>
-                    <span>Quality <b className="text-[var(--text)]">{selected.performance.quality}%</b></span>
-                    <span>Lead time <b className="text-[var(--text)]">{selected.performance.leadTimeDays}d</b></span>
-                    <span>Capacity <b className="text-[var(--text)]">{selected.performance.capacityUtil}%</b></span>
                   </div>
                 </div>
               </div>
@@ -246,6 +246,9 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                 <div className="text-[11px] text-[var(--text-dim)]">{selected.products.join(", ")}</div>
                 <div className="mt-1 text-[11px] text-[var(--text-faint)]">To: {selected.buyers.map((b, i) => <span key={b}>{i > 0 && ", "}<CompanyLink name={b} /></span>)}</div>
               </div>
+              <p className="text-[10px] text-[var(--text-faint)]">
+                Financial, cyber and ESG come from the supplier&apos;s own computed scores when it is a tracked company; political = World Bank WGI political instability; disaster = INFORM natural-hazard index (EC JRC). Links are curated. Delivery, quality and spend are not shown: no public source.
+              </p>
             </div>
           </Panel>
         )}
@@ -301,8 +304,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                   <td className="py-2 pr-3 font-medium"><CompanyLink name={e.supplier} /></td>
                   <td className="py-2 pr-3"><span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[11px] text-[var(--text-dim)]">Tier {e.tier}</span></td>
                   <td className="py-2 pr-3 text-[var(--text-dim)]">{e.material}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{e.spend}</td>
-                  <td className="py-2 text-right"><RiskBadge level={e.risk} /></td>
+                  <td className="py-2 text-right">{e.risk ? <RiskBadge level={e.risk} /> : <span className="text-[11px] text-[var(--text-faint)]">no data</span>}</td>
                 </tr>
               ))}
               {filingSuppliers.map((f) => (

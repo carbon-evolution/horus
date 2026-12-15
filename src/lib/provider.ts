@@ -132,13 +132,9 @@ export const getFinancialHealth = async (i: Industry, id: string) =>
 export const getFinancialCheck = async (i: Industry, id: string) =>
   (await ds<Record<string, FinancialCheck>>(i, "financialCheck", {}))[id] ?? null;
 
-function spendNum(s: string): number {
-  const n = parseFloat(s.replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) ? n : 1;
-}
 export async function getSupplyGraph(i: Industry): Promise<GraphData> {
   const [edges, filings, companies] = await Promise.all([getSupplierEdges(i), getFilingRelationships(i), getCompanies(i)]);
-  return buildSupplyGraph(edges, filings, companies.map((c) => c.name), spendNum);
+  return buildSupplyGraph(edges, filings, companies.map((c) => c.name));
 }
 
 // Company → material → company flow (supplier supplies an input to a buyer).
@@ -154,9 +150,9 @@ export async function getSupplierMaterialSankey(i: Industry): Promise<SankeyData
   };
   const links: SankeyData["links"] = [];
   for (const e of edges) {
-    const v = spendNum(e.spend);
+    const v = 1; // one unit per curated link: no public spend figures (#94)
     links.push({ source: node(e.supplier), target: node(e.material), value: v });
     links.push({ source: node(e.material), target: node(`${e.buyer} `), value: v });
   }
-  return { nodes, links, unit: "$B/yr" };
+  return { nodes, links, unit: "links" };
 }

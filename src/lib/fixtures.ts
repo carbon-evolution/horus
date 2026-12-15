@@ -111,10 +111,6 @@ export function getShipments(industry: Industry): TradeShipment[] {
   return getIndustryData(industry).shipments ?? SUPPLY_DATA[industry].shipments;
 }
 
-function spendNum(s: string): number {
-  const n = parseFloat(s.replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) ? n : 1;
-}
 
 // Derive the force-graph from supplier edges: nodes are buyers/suppliers,
 // grouped "company" when the name matches a tracked company, else "supplier".
@@ -134,7 +130,7 @@ export function getSupplyGraph(industry: Industry): GraphData {
     return nodeMap.get(name)!;
   };
   const links: GraphLink[] = edges.map((e) => {
-    const v = spendNum(e.spend);
+    const v = 1;
     ensure(e.buyer).val += v;
     ensure(e.supplier).val += v;
     return { source: e.supplier, target: e.buyer, value: v }; // vendor → client

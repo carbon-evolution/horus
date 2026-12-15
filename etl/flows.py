@@ -15,7 +15,7 @@ import entities
 import real_loader
 from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
                      sec_facts, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
-                     risks, scores, supplier_intel, materials_intel, facility_intel, summary, derive)
+                     risks, scores, supplier_intel, materials_intel, summary, derive)
 
 ROOT = Path(__file__).resolve().parent.parent
 INDUSTRIES = ["semiconductor", "ai", "battery"]

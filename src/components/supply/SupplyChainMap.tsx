@@ -135,7 +135,7 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
               return `${s} supplies → ${t}<br/><span style="opacity:.7">stated in ${l.statedBy}'s ${l.document} · SEC filing, no risk assessed</span>`;
             }
             const what = l.material ? `${l.material}` : "supply relationship";
-            const extra = [l.spend, l.tier ? `Tier ${l.tier}` : "", l.risk ? `${l.risk} risk` : ""].filter(Boolean).join(" · ");
+            const extra = [l.tier ? `Tier ${l.tier}` : "", l.risk ? `${l.risk} risk` : ""].filter(Boolean).join(" · ");
             return `${s} supplies ${what} → ${t}${extra ? `<br/><span style="opacity:.7">${extra}</span>` : ""}`;
           }}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -163,7 +163,7 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
             <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3" style={{ background: FILING_COLOR }} />SEC filing</span>
           </div>
           <div className="text-[var(--text-faint)]">arrow / particles: supplier → buyer (buyer depends on supplier)</div>
-          <div className="text-[var(--text-faint)]">grey: stated in an SEC filing (SEC EDGAR via GDELT Cloud), no risk or spend assessed</div>
+          <div className="text-[var(--text-faint)]">grey: stated in an SEC filing (SEC EDGAR via GDELT Cloud), no risk assessed</div>
         </div>
 
         {/* telemetry */}
@@ -204,7 +204,6 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
                       <span className="font-medium">{String(other)}</span>
                     )}
                     {l.material && <span className="text-[var(--text-dim)]"> · {l.material}</span>}
-                    {l.spend && <span className="text-[var(--text-faint)]"> · {l.spend}</span>}
                     {l.risk && (
                       <span className="ml-1 rounded px-1 text-[10px] font-medium" style={{ color: RISK_COLOR[l.risk], background: `${RISK_COLOR[l.risk]}1f` }}>
                         {l.risk}
