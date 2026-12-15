@@ -438,3 +438,97 @@ def test_ttm_prefers_the_first_row_with_data():
 def test_ttm_is_zero_when_no_row_exists():
     assert _ttm(_stmt({"Cost Of Revenue": [1.0] * 5}), REVENUE_ROWS) == 0.0
     assert _ttm(_stmt({"Total Revenue": [5.0] * 5}), "Total Revenue") == 20.0  # single label still works
+
+
+# ── GDELT → Yahoo Finance news fallback (#70) ─────────────────────────
+import pytest
+
+import sources.gdelt as gdelt_mod
+from sources.gdelt import normalize_yahoo_item, yahoo_news
+
+NOW = 1_765_800_000  # 2025-12-15T12:00:00Z
+
+
+def _yitem_new(title, iso, provider="Motley Fool"):
+    return {"id": "x", "content": {"title": title, "pubDate": iso, "provider": {"displayName": provider}}}
+
+
+def _yitem_old(title, epoch, publisher="Reuters"):
+    return {"title": title, "providerPublishTime": epoch, "publisher": publisher}
+
+
+def test_normalize_yahoo_item_both_feed_shapes():
+    a = normalize_yahoo_item(_yitem_new("Nvidia faces export control probe", "2025-12-15T10:00:00Z"),
+                             company="NVIDIA", idx=2, now_epoch=NOW)
+    assert a["id"] == "n2" and a["company"] == "NVIDIA"
+    assert a["impact"] == "high" and a["impactLabel"] == "Market Impact: High"
+    assert a["date"] == "2025-12-15T10:00:00Z" and a["ago"] == "2h ago"
+    assert a["provider"] == "Motley Fool"
+    b = normalize_yahoo_item(_yitem_old("TSMC revenue climbs", NOW - 3 * 86400), company="TSMC", idx=1, now_epoch=NOW)
+    assert b["impact"] == "low" and b["ago"] == "3d ago" and b["provider"] == "Reuters"
+
+
+def test_normalize_yahoo_item_rejects_untitled_or_undated():
+    assert normalize_yahoo_item({"content": {"title": "", "pubDate": "2025-12-15T10:00:00Z"}}, "X", 1) is None
+    assert normalize_yahoo_item({"content": {"title": "Headline"}}, "X", 1) is None
+    assert normalize_yahoo_item({"content": {"title": "Headline", "pubDate": "not a date"}}, "X", 1) is None
+
+
+def test_yahoo_news_attributes_dedupes_caps_and_sorts():
+    feeds = {
+        "NVDA": [_yitem_new(f"Nvidia story {i}", f"2025-12-15T0{i}:00:00Z") for i in range(6)]
+                + [_yitem_new("Dow futures slip on rate worries", "2025-12-15T09:50:00Z")],  # names no one → dropped
+        "TSM": [_yitem_new("TSMC and AMD shared headline", "2025-12-15T09:30:00Z"),
+                _yitem_new("TSMC story", "2025-12-14T08:00:00Z")],
+        "AMD": [_yitem_new("TSMC and AMD shared headline", "2025-12-15T09:45:00Z"),  # duplicate → dropped
+                _yitem_new("Nvidia beats AMD in benchmark", "2025-12-15T08:30:00Z")],  # AMD feed, names Nvidia first
+    }
+    ents = [{"name": "NVIDIA", "ticker": "NVDA"}, {"name": "TSMC", "ticker": "TSM"},
+            {"name": "AMD", "ticker": "AMD"}, {"name": "Private Co", "ticker": None}]
+    out = yahoo_news(ents, per_company=4, fetch=lambda t: feeds[t], pause_s=0)
+    heads = [n["headline"] for n in out]
+    assert "Dow futures slip on rate worries" not in heads                # no tracked company named
+    assert [n["company"] for n in out].count("NVIDIA") == 4               # capped per named company
+    assert "Nvidia beats AMD in benchmark" not in heads                   # NVIDIA already at its cap
+    assert heads.count("TSMC and AMD shared headline") == 1               # deduplicated
+    dates = [n["date"] for n in out]
+    assert dates == sorted(dates, reverse=True)                           # newest first
+    assert [n["id"] for n in out] == [f"n{i}" for i in range(1, len(out) + 1)]
+
+
+def test_yahoo_news_attribution_follows_the_headline_not_the_feed():
+    feeds = {"AMD": [_yitem_new("Nvidia unveils new GPU", "2025-12-15T10:00:00Z"),
+                     _yitem_new("Samdisk results beat estimates", "2025-12-15T09:00:00Z")]}
+    ents = [{"name": "NVIDIA", "ticker": None}, {"name": "AMD", "ticker": "AMD"}]
+    out = yahoo_news(ents, fetch=lambda t: feeds[t], pause_s=0)
+    assert [(n["company"], n["headline"]) for n in out] == [("NVIDIA", "Nvidia unveils new GPU")]  # whole-word match only
+
+
+def test_yahoo_news_survives_one_ticker_failing():
+    def fetch(t):
+        if t == "BAD":
+            raise RuntimeError("boom")
+        return [_yitem_new("Good news", "2025-12-15T10:00:00Z")]
+    out = yahoo_news([{"name": "Bad", "ticker": "BAD"}, {"name": "Good", "ticker": "OK"}], fetch=fetch, pause_s=0)
+    assert [n["company"] for n in out] == ["Good"]
+
+
+def test_run_falls_back_to_yahoo_when_gdelt_fails(monkeypatch):
+    monkeypatch.setattr(gdelt_mod.entities, "load", lambda industry: [{"name": "NVIDIA", "ticker": "NVDA"}])
+
+    def gdelt_429(ents, industry):
+        raise RuntimeError("429 Client Error: Too Many Requests")
+    yahoo_items = [{"id": "n1", "company": "NVIDIA", "headline": "From Yahoo"}]
+    assert gdelt_mod.run("semiconductor", gdelt=gdelt_429, yahoo=lambda ents: yahoo_items) == {"news": yahoo_items}
+    # GDELT reachable but nothing attributable → also falls back
+    assert gdelt_mod.run("semiconductor", gdelt=lambda e, i: [], yahoo=lambda ents: yahoo_items) == {"news": yahoo_items}
+
+
+def test_run_prefers_gdelt_and_fails_loudly_when_both_empty(monkeypatch):
+    monkeypatch.setattr(gdelt_mod.entities, "load", lambda industry: [])
+    g = [{"id": "n1", "company": "X", "headline": "From GDELT"}]
+    called = []
+    assert gdelt_mod.run("ai", gdelt=lambda e, i: g, yahoo=lambda ents: called.append(1) or []) == {"news": g}
+    assert not called                                                 # Yahoo not touched when GDELT works
+    with pytest.raises(RuntimeError, match="no news"):
+        gdelt_mod.run("ai", gdelt=lambda e, i: [], yahoo=lambda ents: [])

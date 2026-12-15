@@ -48,6 +48,7 @@ export interface NewsItem {
   impactLabel: string;
   ago: string;      // ingest-time snapshot; stale for old items — prefer `date`
   date?: string;    // ISO publication date; UI derives the relative time live
+  provider?: string; // publisher or feed (GDELT domain, or Yahoo Finance provider, #70)
   sentiment?: "positive" | "neutral" | "negative";
   // Enrichment (sources/news_enrich.py) — optional so un-enriched items still type.
   category?: string;

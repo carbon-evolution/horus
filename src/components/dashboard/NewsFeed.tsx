@@ -38,6 +38,7 @@ export function NewsFeed({ news }: { news: NewsItem[] }) {
               <span className="text-[10px] text-[var(--text-faint)]" title={n.date} suppressHydrationWarning>
                 {n.date ? relativeAgo(n.date) : n.ago}
               </span>
+              {n.provider && <span className="text-[10px] text-[var(--text-faint)]">· {n.provider}</span>}
             </div>
           </div>
         </div>
