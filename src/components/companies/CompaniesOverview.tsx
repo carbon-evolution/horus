@@ -22,7 +22,7 @@ function capToB(mc: string): number {
   return /T/i.test(mc) ? n * 1000 : n;
 }
 
-function ScoreCell({ v }: { v?: number }) {
+function ScoreCell({ v }: { v?: number | null }) {
   if (v == null) return <span className="text-[var(--text-faint)]">—</span>;
   return (
     <div className="flex items-center gap-1.5">

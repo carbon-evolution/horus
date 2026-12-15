@@ -32,13 +32,17 @@ export function CompanyScorecard({ scores }: { scores: Scores }) {
             </div>
           </div>
         </div>
-        <div className="h-12 w-40">
+        <div className="h-12 w-40" title={`Monthly score history (${scores.trend.length} computed month${scores.trend.length === 1 ? "" : "s"} since ${scores.trend[0]?.period ?? "—"})`}>
+          {scores.trend.length < 2 ? (
+            <p className="pt-3 text-right text-[10px] text-[var(--text-faint)]">History starts {scores.trend[0]?.period ?? "this month"}; one point per month.</p>
+          ) : (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={scores.trend}>
               <YAxis hide domain={[0, 100]} />
               <Area dataKey="value" stroke="#38bdf8" fill="#38bdf833" strokeWidth={2} isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
+          )}
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -49,10 +53,14 @@ export function CompanyScorecard({ scores }: { scores: Scores }) {
                 {LABELS[k]}
                 {k === "customerDependency" && custEstimated && <span title="no tracked customer edges — neutral estimate"> *</span>}
               </span>
-              <span className="font-semibold" style={{ color: riskColor(scores[k]) }}>{scores[k]}</span>
+              {scores[k] == null ? (
+                <span className="text-[var(--text-faint)]" title="no reported financials — left out of the overall score">n/a</span>
+              ) : (
+                <span className="font-semibold" style={{ color: riskColor(scores[k]) }}>{scores[k]}</span>
+              )}
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--panel-border)]">
-              <div className="h-full rounded-full" style={{ width: `${scores[k]}%`, background: riskColor(scores[k]) }} />
+              {scores[k] != null && <div className="h-full rounded-full" style={{ width: `${scores[k]}%`, background: riskColor(scores[k]) }} />}
             </div>
           </div>
         ))}
@@ -61,6 +69,7 @@ export function CompanyScorecard({ scores }: { scores: Scores }) {
         {custEstimated
           ? "* customer dependency has no tracked customer edges for this company — shown as a neutral estimate. "
           : `Customer dependency is derived from the supplier graph (${custBuyers} tracked ${custBuyers === 1 ? "buyer" : "buyers"}). `}
+        {scores.financial == null && "Financial is n/a (no reported financials) and is left out of the overall score. "}
         Higher = more risk.
       </p>
     </div>

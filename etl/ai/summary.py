@@ -14,7 +14,7 @@ def generate(ctx: dict) -> str:
     name = ctx["name"]
     s = ctx.get("scores") or {}
     overall, band = s.get("overall", 50), s.get("band", "C")
-    subs = {k: s.get(k, 0) for k in _DRIVERS}
+    subs = {k: s[k] for k in _DRIVERS if s.get(k) is not None}   # n/a factors are not drivers
     top2 = sorted(subs, key=lambda k: -subs[k])[:2]
     drivers = " and ".join(_DRIVERS[k] for k in top2)
     level = "elevated" if overall >= 62 else "moderate" if overall >= 46 else "contained"

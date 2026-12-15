@@ -860,3 +860,119 @@ def test_company_news_run_merges_dedupes_and_keeps_previous_on_failure(monkeypat
     assert [n["id"] for n in out["palantir"]] == ["c1", "c2"]
     assert "category" in out["palantir"][0]                                              # scored
     assert out["acme"] == [{"headline": "old"}]                                           # failure keeps previous
+
+
+from sources.quarterly import build_series, build_health, quarter_label
+
+
+def test_quarterly_series_is_real_quarters_in_usd_billions():
+    rev = {"2026-01-31": 68.127e9, "2026-04-30": 81.615e9, "2026-07-31": 96.221e9}
+    s = build_series(rev, {"2026-07-31": 50e9}, {}, {"2026-07-31": 5e9}, {"2026-07-31": -2e9}, fx=1.0)
+    assert [p["period"] for p in s] == ["Q1'26", "Q2'26", "Q3'26"]
+    assert s[-1] == {"period": "Q3'26", "end": "2026-07-31", "revenue": 96.221, "profit": 50.0,
+                     "opIncome": None, "rnd": 5.0, "capex": 2.0}
+    assert s[0]["profit"] is None                         # missing stays missing
+    assert build_series(rev, {}, {}, {}, {}, fx=0.5)[0]["revenue"] == pytest.approx(34.0635, abs=1e-3)
+    assert quarter_label("2025-12-28") == "Q4'25"
+
+
+def test_financial_health_from_reported_ratios():
+    q = ["2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30"]
+    rev = dict(zip(q, [100, 110, 120, 130, 125]))
+    profit = dict(zip(q, [10, 11, 12, 13, 12.5]))         # 10% TTM net margin
+    h = build_health(rev, profit, {"2026-06-30": 200}, {"2026-06-30": 100},
+                     {"2026-06-30": 50}, {"2026-06-30": 100})
+    assert h["inputs"] == {"netMargin": 0.1, "revenueGrowth": 0.25, "currentRatio": 2.0, "debtToEquity": 0.5}
+    # sub-scores 50, 90, 70.6, 75 -> mean 71
+    assert h["score"] == 71 and h["asOf"] == "2026-06-30" and "net margin" in h["method"]
+    # a skipped quarter must not be read as year-on-year
+    gappy = dict(zip(["2025-03-31", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30"], [1, 1, 1, 1, 1]))
+    assert "revenueGrowth" not in (build_health(gappy, gappy, {"2026-06-30": 2}, {"2026-06-30": 1}, {}, {}) or {"inputs": {}})["inputs"]
+    assert build_health({"2026-06-30": 1}, {}, {}, {}, {}, {}) is None   # too few inputs: no score
+    neg = build_health(rev, profit, {"2026-06-30": 1}, {"2026-06-30": 1}, {"2026-06-30": 9}, {"2026-06-30": -5})
+    assert neg["inputs"]["debtToEquity"] == 2.0                          # negative equity scores worst
+
+
+def test_scores_without_financials_leave_factor_out_and_never_seed_history():
+    ctx = {"id": "x", "name": "X", "healthScore": None, "esg": {}, "cyber": {"score": 40},
+           "edges": [], "geoTension": 60, "prevTrend": [{"period": "2026-01", "value": 12}]}
+    s = build_scores(ctx)
+    assert s["financial"] is None
+    assert s["overall"] == overall_and_band({k: s[k] for k in SCORE_WEIGHTS})[0]
+    assert [p["period"] for p in s["trend"]] == [s["trend"][-1]["period"]]   # seeded point dropped
+    assert s["trend"][-1]["computed"] is True
+
+
+from sources import filing_quarters as FQ
+from sources.quarterly import merge_sources
+
+
+def _fact(start, end, val, form="10-Q", filed="2026-01-01", accn="0001-26-000001"):
+    return {"start": start, "end": end, "val": val, "form": form, "filed": filed, "accn": accn}
+
+
+def test_sec_quarters_reported_and_derived_from_year_to_date():
+    facts = {"facts": {"us-gaap": {
+        "Revenues": {"units": {"USD": [
+            _fact("2025-01-01", "2025-03-31", 10), _fact("2025-04-01", "2025-06-30", 12),
+            _fact("2025-01-01", "2025-09-30", 33),                                   # 9M YTD only
+            _fact("2025-01-01", "2025-12-31", 48, form="10-K", accn="0001-26-000009"),
+            _fact("2025-01-01", "2025-03-31", 11, filed="2026-05-01")]}},           # restated later
+        "PaymentsToAcquirePropertyPlantAndEquipment": {"units": {"USD": [
+            _fact("2025-01-01", "2025-03-31", 2), _fact("2025-01-01", "2025-06-30", 5)]}}}}}
+    cur, q = FQ.sec_quarters(facts)
+    assert cur == "USD"
+    rev = {e: p["val"] for e, p in q["revenue"].items()}
+    assert rev == {"2025-03-31": 11, "2025-06-30": 12, "2025-12-31": 15}   # restated Q1; Q4 = 48 − 33
+    assert q["revenue"]["2025-12-31"]["derived"] and q["revenue"]["2025-12-31"]["form"] == "10-K"
+    assert {e: p["val"] for e, p in q["capex"].items()} == {"2025-03-31": 2, "2025-06-30": 3}
+
+
+def test_dart_rows_give_quarters_and_q4_from_annual():
+    row = lambda n, a, add=None, rc="20261116001482": {"fs_div": "CFS", "account_nm": n,  # noqa: E731
+                                                          "thstrm_amount": a, "thstrm_add_amount": add, "rcept_no": rc}
+    q = FQ.dart_rows_to_quarters({
+        (2025, "11014"): [row("매출액", "195,253", "500,626")],
+        (2025, "11011"): [row("매출액", "700,000", rc="20260310000001")],
+        (2026, "11013"): [row("당기순이익(손실)", "75,136"),
+                          {**row("지배기업의 소유주지분", "-481"), "account_id": "ifrs-full_ProfitLossAttributableToOwnersOfParent"}]})
+    assert q["revenue"]["2025-09-30"]["val"] == 195253
+    assert q["revenue"]["2025-12-31"]["val"] == 700000 - 500626 and q["revenue"]["2025-12-31"]["derived"]
+    assert q["revenue"]["2025-09-30"]["filed"] == "2026-11-16"
+    assert q["revenue"]["2025-09-30"]["url"].endswith("rcpNo=20261116001482")
+    assert q["profit"]["2026-03-31"]["form"] == "DART Q1 report"
+    assert q["profit"]["2026-03-31"]["val"] == -481            # attributable to owners, not total
+
+
+def test_compare_and_merge_prefer_the_filing():
+    filing = {"revenue": {"2026-07-26": {"val": 96.221e9, "form": "10-Q", "accn": "0001045810-26-000001"},
+                          "2026-10-25": {"val": 115.844e9, "form": "10-Q", "accn": "0001045810-26-000002"}}}
+    yahoo = {"revenue": {"2026-07-31": 96.221e9 * 1.05}, "rnd": {"2026-07-31": 5e9}}
+    rows = FQ.compare(filing, yahoo, fx=1.0)
+    assert rows == [{"end": "2026-07-26", "revenue": {"filing": 96.221, "yahoo": 101.032, "diffPct": 5.0}}]
+    vals, cites = merge_sources(filing, yahoo, "0001045810")
+    assert vals["revenue"]["2026-07-26"] == 96.221e9            # filing wins over Yahoo
+    assert vals["rnd"] == {"2026-07-26": 5e9}                    # Yahoo fills a missing line item
+    assert cites["2026-10-25"]["url"].startswith("https://www.sec.gov/Archives/edgar/data/1045810/")
+
+
+def test_twse_year_to_date_check():
+    rows = [{"公司代號": "2330", "年度": "115", "季別": "3", "營業收入": "3,898,726,974.00",
+             "營業利益（損失）": "2302013957.00", "淨利（淨損）歸屬於母公司業主": "2042106112.00"}]
+    ytd = FQ.twse_ytd(rows, "2330")
+    assert ytd["end"] == "2026-09-30" and ytd["revenue"] == 3898726974000.0
+    yahoo = {"revenue": {"2026-03-31": 1.0e12, "2026-06-30": 1.3e12, "2026-09-30": 1.598726974e12},
+             "profit": {"2026-06-30": 1.0e12}}                    # profit quarters incomplete
+    row = FQ.compare_ytd(ytd, yahoo, fx=1.0)
+    assert row["revenue"]["diffPct"] == 0.0 and "profit" not in row
+    assert FQ.twse_ytd(rows, "9999") is None
+
+
+def test_ttm_row_needs_four_consecutive_quarters():
+    from sources.quarterly import ttm_row
+    q = lambda end, r: {"end": end, "revenue": r, "profit": 1.0, "rnd": None, "capex": 0.5, "source": "SEC 10-Q"}  # noqa: E731
+    pts = [q("2025-12-31", 10), q("2026-03-31", 11), q("2026-06-30", 12), q("2026-09-30", 13)]
+    assert ttm_row("X", pts) == {"company": "X", "revenue": 46, "profit": 4.0, "rnd": None, "capex": 2.0,
+                                 "asOf": "2026-09-30", "source": "SEC/DART filings"}
+    gap = [q("2025-06-30", 10), q("2026-03-31", 11), q("2026-06-30", 12), q("2026-09-30", 13)]
+    assert ttm_row("X", gap) is None and ttm_row("X", pts[:3]) is None

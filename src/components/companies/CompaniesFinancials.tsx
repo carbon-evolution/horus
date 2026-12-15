@@ -47,11 +47,17 @@ export function CompaniesFinancials({
   const top = companies.slice(0, 5);
 
   // Merge each top company's TTM revenue into one series keyed by period.
-  const periods = (ttm[top[0]?.id ?? ""] ?? []).map((p) => p.period);
-  const revenueTrend = periods.map((period, i) => {
+  // Reported quarters differ by company (fiscal calendars), so align by quarter label.
+  const order = new Map<string, string>();
+  for (const c of top) for (const p of ttm[c.id] ?? []) {
+    const k = p.end ?? p.period;
+    if (!order.has(p.period) || k > order.get(p.period)!) order.set(p.period, k);
+  }
+  const periods = [...order.keys()].sort((a, b) => order.get(a)!.localeCompare(order.get(b)!)).slice(-8);
+  const revenueTrend = periods.map((period) => {
     const row: Record<string, number | string> = { period };
     for (const c of top) {
-      const s = ttm[c.id]?.[i];
+      const s = (ttm[c.id] ?? []).find((p) => p.period === period);
       if (s) row[c.name] = s.revenue;
     }
     return row;
@@ -62,16 +68,19 @@ export function CompaniesFinancials({
     revenue: s.revenue,
     profit: s.profit,
     margin: s.revenue ? (s.profit / s.revenue) * 100 : 0,
-    rndPct: s.revenue ? (s.rnd / s.revenue) * 100 : 0,
+    rndPct: s.revenue && s.rnd != null ? (s.rnd / s.revenue) * 100 : null,
     capex: s.capex,
   }));
 
   const totalRev = snapshot.reduce((n, s) => n + s.revenue, 0);
   const totalProfit = snapshot.reduce((n, s) => n + s.profit, 0);
   const avgMargin = totalRev ? (totalProfit / totalRev) * 100 : 0;
-  const avgRnd = totalRev ? (snapshot.reduce((n, s) => n + s.rnd, 0) / totalRev) * 100 : 0;
+  // R&D intensity over companies that report R&D only (Amazon, Panasonic… don't).
+  const withRnd = snapshot.filter((s) => s.rnd != null);
+  const rndRev = withRnd.reduce((n, s) => n + s.revenue, 0);
+  const avgRnd = rndRev ? (withRnd.reduce((n, s) => n + (s.rnd ?? 0), 0) / rndRev) * 100 : 0;
   const topMargin = [...ratios].sort((a, b) => b.margin - a.margin)[0];
-  const topRnd = [...ratios].sort((a, b) => b.rndPct - a.rndPct)[0];
+  const topRnd = [...ratios].filter((r) => r.rndPct != null).sort((a, b) => (b.rndPct ?? 0) - (a.rndPct ?? 0))[0];
   const lossmakers = ratios.filter((r) => r.profit < 0);
 
   // Financial-risk dimension of the composite score (0-100, higher = worse).
@@ -82,7 +91,7 @@ export function CompaniesFinancials({
   const avgFinRisk = finRisk.length ? finRisk.reduce((s, r) => s + r.risk, 0) / finRisk.length : null;
   const summary =
     `Tracked ${INDUSTRY_LABEL[industry]} leaders post $${totalRev.toFixed(0)}B combined revenue at a ${avgMargin.toFixed(1)}% aggregate net margin, reinvesting ${avgRnd.toFixed(1)}% of revenue into R&D. ` +
-    (topMargin ? `${topMargin.company} is the most profitable (${topMargin.margin.toFixed(1)}% margin), while ${topRnd?.company} invests most heavily in R&D (${topRnd?.rndPct.toFixed(1)}% of revenue). ` : "") +
+    (topMargin ? `${topMargin.company} is the most profitable (${topMargin.margin.toFixed(1)}% margin), while ${topRnd?.company} invests most heavily in R&D (${topRnd?.rndPct?.toFixed(1)}% of revenue). ` : "") +
     (lossmakers.length ? `${lossmakers.map((r) => r.company).join(", ")} ${lossmakers.length > 1 ? "are" : "is"} currently loss-making — a financial-risk flag.` : "All tracked leaders are profitable this period.");
 
   return (
@@ -132,7 +141,7 @@ export function CompaniesFinancials({
                   <span className="w-8 shrink-0 text-right text-[11px] tabular-nums" style={{ color: riskColor(r.risk) }}>{Math.round(r.risk)}</span>
                 </div>
               ))}
-              <p className="pt-1 text-[10px] text-[var(--text-faint)]">Financial dimension of the composite risk score (leverage, margin trend, loss-making periods) — higher is riskier.</p>
+              <p className="pt-1 text-[10px] text-[var(--text-faint)]">Financial dimension of the composite risk score = 100 − financial health (TTM net margin, YoY revenue growth, current ratio, debt-to-equity from reported statements) — higher is riskier. Companies without reported financials are not scored.</p>
             </div>
           </div>
         </Panel>
@@ -157,8 +166,8 @@ export function CompaniesFinancials({
                 <td className="py-2 text-right tabular-nums">{r.revenue.toFixed(1)}</td>
                 <td className="py-2 text-right tabular-nums">{r.profit.toFixed(1)}</td>
                 <td className="py-2 text-right tabular-nums" style={{ color: r.margin >= 0 ? "var(--pos)" : "var(--neg)" }}>{r.margin.toFixed(1)}%</td>
-                <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{r.rndPct.toFixed(1)}%</td>
-                <td className="py-2 text-right tabular-nums">{r.capex.toFixed(1)}</td>
+                <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{r.rndPct == null ? "—" : `${r.rndPct.toFixed(1)}%`}</td>
+                <td className="py-2 text-right tabular-nums">{r.capex == null ? "—" : r.capex.toFixed(1)}</td>
               </tr>
             ))}
           </tbody>

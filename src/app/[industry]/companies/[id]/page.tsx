@@ -17,6 +17,8 @@ import {
   getSupplierEdges,
   getFilingRelationships,
   getCompanyNews,
+  getFinancialHealth,
+  getFinancialCheck,
 } from "@/lib/provider";
 import type { Industry } from "@/lib/types";
 
@@ -31,7 +33,7 @@ export default async function Page({ params }: { params: Promise<{ industry: Ind
     if (!home) notFound();
     return <CompanyNotTracked id={id} industry={industry} home={home.industry} name={home.company.name} />;
   }
-  const [meta, ttm, facilities, news, patents, holdings, filings, history, scores, summary, supplierEdges, filingRelationships, companyNews] = await Promise.all([
+  const [meta, ttm, facilities, news, patents, holdings, filings, history, scores, summary, supplierEdges, filingRelationships, companyNews, health, check] = await Promise.all([
     getCompanyMeta(industry, id),
     getFinancialsTTM(industry, id),
     getFacilities(industry),
@@ -45,6 +47,8 @@ export default async function Page({ params }: { params: Promise<{ industry: Ind
     getSupplierEdges(industry),
     getFilingRelationships(industry),
     getCompanyNews(industry, id),
+    getFinancialHealth(industry, id),
+    getFinancialCheck(industry, id),
   ]);
   return (
     <CompanyProfile
@@ -63,6 +67,8 @@ export default async function Page({ params }: { params: Promise<{ industry: Ind
       supplierEdges={supplierEdges}
       filingRelationships={filingRelationships}
       companyNews={companyNews}
+      health={health}
+      check={check}
     />
   );
 }
