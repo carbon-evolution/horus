@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { sankeyRoles } from "@/lib/sankey-roles";
 import type { SankeyData } from "@/lib/types";
 
 // Origin country → raw material → destination flow. Laid out in real pixel
@@ -43,9 +44,7 @@ interface Model {
 
 function buildModel(data: SankeyData): Model {
   const name = (i: number) => (data.nodes[i]?.name ?? "").trim();
-  const hasIn = new Set<number>(), hasOut = new Set<number>();
-  for (const l of data.links) { hasOut.add(l.source); hasIn.add(l.target); }
-  const role = (i: number) => (hasIn.has(i) && hasOut.has(i) ? "material" : hasOut.has(i) ? "origin" : "dest");
+  const role = sankeyRoles(data);
 
   const originIdx = data.nodes.map((_, i) => i).filter((i) => role(i) === "origin");
   const matIdx = data.nodes.map((_, i) => i).filter((i) => role(i) === "material");
@@ -140,9 +139,8 @@ const VARIANT = {
 // Keep only the top-K inbound (origins) and top-M outbound (destinations) links
 // per material, dropping orphaned nodes — used for the compact dashboard view.
 function trimSankey(data: SankeyData, kOrigins: number, mDests: number): SankeyData {
-  const hasIn = new Set<number>(), hasOut = new Set<number>();
-  for (const l of data.links) { hasOut.add(l.source); hasIn.add(l.target); }
-  const isMat = (i: number) => hasIn.has(i) && hasOut.has(i);
+  const role = sankeyRoles(data);
+  const isMat = (i: number) => role(i) === "material";
   const keep: typeof data.links = [];
   for (let m = 0; m < data.nodes.length; m++) {
     if (!isMat(m)) continue;
@@ -281,7 +279,7 @@ export function RawMaterialsSankey({ data: raw, variant = "country", compact = f
       <div className="mb-2 grid grid-cols-3 text-[10px] font-medium uppercase tracking-wide text-[var(--text-faint)]">
         <span>{T.left}</span>
         <span className="text-center">{T.hint}</span>
-        <span className="text-right">{T.right}</span>
+        <span className="text-right">{model.destIdx.length ? T.right : ""}</span>
       </div>
       <div className="flex flex-1 gap-3" style={{ minHeight: minH }}>
       <div className="relative flex-1 overflow-hidden rounded-lg border border-[var(--panel-border)] bg-[var(--panel-2)]" style={{ minHeight: minH }} ref={wrapRef}>
