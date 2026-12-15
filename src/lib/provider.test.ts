@@ -79,25 +79,13 @@ test("findCompanyHome locates the industry that tracks a company id", async () =
   assert.equal(await P.getCompany("semiconductor", "catl"), undefined);
 });
 
-test("getCompanyMeta prefers stored metadata and otherwise derives a stable default", async () => {
-  rows.set("ai/companyMeta", { openai: { ceo: "Sam Altman" } });
-  rows.set("ai/companies", [company("anthropic", "Anthropic", 12), company("meta", "Meta", -3)]);
-  assert.equal((await P.getCompanyMeta("ai", "openai")).ceo, "Sam Altman");
-
-  const a = await P.getCompanyMeta("ai", "anthropic");
-  assert.deepEqual(await P.getCompanyMeta("ai", "anthropic"), a, "deterministic");
-  assert.equal(a.description, "Anthropic is a tracked ai company.");
-  assert.ok(["low", "medium", "high"].includes(a.exposure));
-  assert.equal(a.segments.reduce((s, x) => s + x.share, 0), 100);
-  assert.match(a.employees, /^\d+k$/);
-  const founded = Number(a.founded);
-  assert.ok(founded >= 1970 && founded < 2015);
-  // positive YTD adds 20 to the health score, negative adds 5; both stay in 0-100
-  for (const id of ["anthropic", "meta", "unknown-id"]) {
-    const m = await P.getCompanyMeta("ai", id);
-    assert.ok(m.healthScore >= 55 && m.healthScore <= 89, `${id}: ${m.healthScore}`);
+test("getCompanyMeta returns stored facts only and never invents values (#82)", async () => {
+  rows.set("ai/companyMeta", { openai: { ceo: "Sam Altman", source: "Wikidata" } });
+  rows.set("ai/companies", [company("anthropic", "Anthropic", 12)]);
+  assert.deepEqual(await P.getCompanyMeta("ai", "openai"), { ceo: "Sam Altman", source: "Wikidata" });
+  for (const id of ["anthropic", "unknown-id"]) {
+    assert.deepEqual(await P.getCompanyMeta("ai", id), {}, `${id}: no hash-derived defaults`);
   }
-  assert.equal((await P.getCompanyMeta("ai", "unknown-id")).description, "unknown-id is a tracked ai company.");
 });
 
 test("getFinancialsTTM uses the real series when present, else ramps the snapshot", async () => {

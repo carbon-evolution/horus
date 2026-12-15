@@ -38,20 +38,23 @@ export function CompanyExplorer({ companies, metas }: { companies: Company[]; me
 
   const { combinedCap, avgHealth, highExposure, leader, insight } = useMemo(() => {
     const combinedCap = companies.reduce((s, c) => s + capNum(c.marketCap), 0);
-    const avgHealth = Math.round(companies.reduce((s, c) => s + metas[c.id].healthScore, 0) / Math.max(companies.length, 1));
-    const highExposure = companies.filter((c) => metas[c.id].exposure === "high");
+    const rated = companies.filter((c) => typeof metas[c.id]?.healthScore === "number");
+    const avgHealth = rated.length ? Math.round(rated.reduce((s, c) => s + (metas[c.id].healthScore ?? 0), 0) / rated.length) : null;
+    const highExposure = companies.filter((c) => metas[c.id]?.exposure === "high");
     const leader = [...companies].sort((a, b) => capNum(b.marketCap) - capNum(a.marketCap))[0];
-    const weakest = [...companies].sort((a, b) => metas[a.id].healthScore - metas[b.id].healthScore)[0];
+    const weakest = [...rated].sort((a, b) => (metas[a.id].healthScore ?? 0) - (metas[b.id].healthScore ?? 0))[0];
     const insight =
       `${companies.length} companies tracked in ${INDUSTRY_LABEL[industry]} with ${fmtCap(combinedCap)} combined market capitalization, led by ${leader?.name} (${leader?.marketCap}). ` +
-      `Average operational health is ${avgHealth}/100; the weakest link is ${weakest?.name} at ${metas[weakest?.id]?.healthScore}/100. ` +
+      (avgHealth !== null && weakest
+        ? `Average financial health is ${avgHealth}/100 across ${rated.length} rated compan${rated.length === 1 ? "y" : "ies"}; the weakest is ${weakest.name} at ${metas[weakest.id].healthScore}/100. `
+        : "") +
       (highExposure.length
         ? `${highExposure.length} compan${highExposure.length === 1 ? "y carries" : "ies carry"} HIGH supply exposure (${highExposure.slice(0, 4).map((c) => c.name).join(", ")}${highExposure.length > 4 ? ", …" : ""}) — prioritize these for mitigation and alternate sourcing.`
         : `No company currently carries high supply exposure.`);
     return { combinedCap, avgHealth, highExposure, leader, insight };
   }, [companies, metas, industry]);
 
-  const rows = exposure === "all" ? companies : companies.filter((c) => metas[c.id].exposure === exposure);
+  const rows = exposure === "all" ? companies : companies.filter((c) => metas[c.id]?.exposure === exposure);
 
   const columns: Column<Company>[] = [
     {
@@ -68,7 +71,7 @@ export function CompanyExplorer({ companies, metas }: { companies: Company[]; me
         </div>
       ),
     },
-    { key: "hq", header: "HQ", render: (r) => metas[r.id].hq, sortValue: (r) => metas[r.id].hq },
+    { key: "hq", header: "HQ", render: (r) => metas[r.id]?.hq ?? "—", sortValue: (r) => metas[r.id]?.hq ?? "" },
     { key: "marketCap", header: "Market Cap", align: "right", sortValue: (r) => capNum(r.marketCap), render: (r) => r.marketCap },
     {
       key: "changeYtd",
@@ -82,8 +85,10 @@ export function CompanyExplorer({ companies, metas }: { companies: Company[]; me
           <span style={{ color: r.changeYtd >= 0 ? "var(--pos)" : "var(--neg)" }}>{`${r.changeYtd >= 0 ? "+" : ""}${r.changeYtd.toFixed(1)}%`}</span>
         ),
     },
-    { key: "health", header: "Health", align: "right", sortValue: (r) => metas[r.id].healthScore, render: (r) => `${metas[r.id].healthScore}/100` },
-    { key: "exposure", header: "Exposure", align: "right", sortValue: (r) => metas[r.id].exposure, render: (r) => <RiskBadge level={metas[r.id].exposure} /> },
+    { key: "health", header: "Health", align: "right", sortValue: (r) => metas[r.id]?.healthScore ?? -1,
+      render: (r) => (typeof metas[r.id]?.healthScore === "number" ? `${metas[r.id].healthScore}/100` : <span className="text-[var(--text-faint)]">—</span>) },
+    { key: "exposure", header: "Exposure", align: "right", sortValue: (r) => metas[r.id]?.exposure ?? "",
+      render: (r) => { const x = metas[r.id]?.exposure; return x ? <RiskBadge level={x} /> : <span className="text-[var(--text-faint)]">—</span>; } },
     {
       key: "focus",
       header: "",
@@ -132,7 +137,7 @@ export function CompanyExplorer({ companies, metas }: { companies: Company[]; me
               }`}
             >
               {f.label}
-              {f.value !== "all" && <span className="ml-1 text-[var(--text-faint)]">{companies.filter((c) => metas[c.id].exposure === f.value).length}</span>}
+              {f.value !== "all" && <span className="ml-1 text-[var(--text-faint)]">{companies.filter((c) => metas[c.id]?.exposure === f.value).length}</span>}
             </button>
           ))}
         </div>

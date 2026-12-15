@@ -83,35 +83,9 @@ export function getFinancialsSnapshot(industry: Industry): FinancialSeriesPoint[
   return getIndustryData(industry).financials;
 }
 
-// Deterministic hash so derived defaults are stable across renders.
-function hash(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
-
-const DEFAULT_EXPOSURE = ["low", "medium", "high"] as const;
-
 export function getCompanyMeta(industry: Industry, id: string): CompanyMeta {
-  const explicit = getIndustryData(industry).companyMeta?.[id];
-  if (explicit) return explicit;
-  const c = getCompany(industry, id);
-  const name = c?.name ?? id;
-  const h = hash(id);
-  return {
-    ceo: "—",
-    hq: "—",
-    employees: `${20 + (h % 200)}k`,
-    founded: `${1970 + (h % 45)}`,
-    description: `${name} is a tracked ${industry} company.`,
-    healthScore: 50 + ((c?.changeYtd ?? 0) > 0 ? 20 : 5) + (h % 20),
-    exposure: DEFAULT_EXPOSURE[h % 3],
-    segments: [
-      { name: "Core", share: 60 },
-      { name: "Adjacent", share: 25 },
-      { name: "Other", share: 15 },
-    ],
-  };
+  // Facts only (#82): no values derived from a hash of the id.
+  return getIndustryData(industry).companyMeta?.[id] ?? {};
 }
 
 // Raw explicit companyMeta map (may be undefined) — used only by the ETL dump so

@@ -12,7 +12,7 @@ companies:
   - { id: palantir,    name: Palantir,     ticker: PLTR,  cik: "0001321655", qid: Q2047336, deep: true, partners: true }  # deep-dive (#80)
   - { id: anthropic,   name: Anthropic,    ticker: null,  cik: null,         qid: Q116758847 }
   - { id: databricks,  name: Databricks,   ticker: null,  cik: null,         qid: Q18350420 }
-  - { id: xai,         name: xAI,          ticker: null,  cik: null,         qid: Q40890078 }
+  - { id: xai,         name: xAI,          ticker: null,  cik: null,         qid: Q120599684 }
   - { id: perplexity,  name: Perplexity,   ticker: null,  cik: null,         qid: Q124333951 }
   - { id: scaleai,     name: Scale AI,     ticker: null,  cik: null,         qid: Q112629176 }
   - { id: midjourney,  name: Midjourney,   ticker: null,  cik: null,         qid: Q113070628 }

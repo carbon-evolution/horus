@@ -78,8 +78,9 @@ for (const i of INDUSTRIES) {
     for (const c of F.getCompanies(i)) {
       const meta = F.getCompanyMeta(i, c.id);
       assert.deepEqual(F.getCompanyMeta(i, c.id), meta);
-      assert.ok(RISK.includes(meta.exposure), c.id);
-      assert.ok(meta.healthScore >= 0 && meta.healthScore <= 100, c.id);
+      // #82: no invented values — when present they must be well-formed.
+      if (meta.exposure) assert.ok(RISK.includes(meta.exposure), c.id);
+      if (meta.healthScore !== undefined) assert.ok(meta.healthScore >= 0 && meta.healthScore <= 100, c.id);
     }
     const snap = F.getFinancialsSnapshot(i)[0];
     const owner = F.getCompanies(i).find((c) => c.name.toLowerCase() === snap.company.toLowerCase());

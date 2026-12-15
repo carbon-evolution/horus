@@ -124,7 +124,7 @@ export function CompaniesOverview({
                         <span className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white" style={{ background: bandColor(s.band) }}>{s.band}</span>
                         <span className="tabular-nums text-[11px]">{s.overall}</span>
                       </span>
-                    ) : <RiskBadge level={m?.exposure ?? "medium"} />}
+                    ) : m?.exposure ? <RiskBadge level={m.exposure} /> : <span className="text-[var(--text-faint)]">—</span>}
                   </td>
                   <td className="py-2 pr-3"><ScoreCell v={s?.financial} /></td>
                   <td className="py-2 pr-3"><ScoreCell v={s?.cyber} /></td>
