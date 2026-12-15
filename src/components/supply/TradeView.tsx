@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useIndustry } from "@/lib/industry-context";
 import { INDUSTRY_LABEL, type ShipMode, type SankeyData, type TradeShipment, type UsTradeCountry } from "@/lib/types";
 import { chokepointsForLane } from "@/lib/maritime";
+import { sankeyRoles } from "@/lib/sankey-roles";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
@@ -15,9 +16,8 @@ const MODE_ICON: Record<ShipMode, string> = { sea: "Ship", air: "Plane", rail: "
 
 // Derive headline trade metrics from the real sankey + shipment data.
 function tradeStats(sankey: SankeyData, shipments: TradeShipment[]) {
-  const hasIn = new Set<number>(), hasOut = new Set<number>();
-  for (const l of sankey.links) { hasOut.add(l.source); hasIn.add(l.target); }
-  const isMaterial = (i: number) => hasIn.has(i) && hasOut.has(i);
+  const role = sankeyRoles(sankey);
+  const isMaterial = (i: number) => role(i) === "material";
   const materialCount = sankey.nodes.filter((_, i) => isMaterial(i)).length;
 
   // Strongest single-country dependency across materials (its supply share).
@@ -52,7 +52,7 @@ export function TradeView({ sankey, shipments, companySankey, materialLanes, usT
         <StatTile label="Top Dependency" value={`${Math.round(stats.topDep.share * 100)}%`} sub={`${stats.topDep.country} · ${stats.topDep.material}`} icon="Crosshair" accent="#f59e0b" />
       </div>
 
-      <Panel title={flowTab === "country" ? "Sourcing Flow (Origin → Material → Destination)" : "Sourcing Flow (Supplier → Input → Buyer)"}>
+      <Panel title={flowTab === "country" ? "Sourcing Flow (Producer country → Material)" : "Sourcing Flow (Supplier → Input → Buyer)"}>
         <div className="mb-4 inline-flex rounded-lg border border-[var(--panel-border)] p-1 text-[15px] font-semibold">
           <button
             onClick={() => setFlowTab("country")}
