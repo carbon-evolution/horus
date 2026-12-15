@@ -20,6 +20,7 @@ import entities
 from config import CACHE_DIR, DART_API_KEY
 from real_loader import read_dataset
 from sources.base import UA, get_json
+from sources import china_filings
 
 SUB = "https://data.sec.gov/submissions/CIK{cik}.json"
 DOC = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{doc}"
@@ -317,6 +318,8 @@ def news_role(headline: str, own: list[str], m) -> str | None:
     if just after it; None if the headline is about someone else's deal."""
     for o in own:
         for hit in re.finditer(r"\b" + re.escape(o) + r"\b", headline, re.I):
+            if re.search(r"(\bex-|\bformer\s+)$", headline[:hit.start()], re.I):
+                continue                              # "Ex-Google CEO …" is about a person
             if hit.end() <= m.start() and m.start() - hit.end() <= SUBJECT_GAP:
                 return "subject"
             if hit.start() >= m.end() - 1 and hit.start() - m.end() <= OBJECT_GAP:
@@ -402,6 +405,11 @@ def run(industry: str = "semiconductor") -> dict:
         ks = (e.get("ticker") or "").split(".")
         if len(ks) == 2 and ks[1] in ("KS", "KQ") and corp.get(ks[0]):
             deals += dart_deals(e, corp[ks[0]], fx_krw, since, filings.get(e["id"]) or [])
+        if china_filings.listing(e):
+            try:
+                deals += china_filings.deal_items(e, since)
+            except Exception:
+                pass
         deals += relationship_deals(e, rels, since)
         deals += news_deals(e, news.get(e["id"]) or [], tracked, since)
     deals.sort(key=lambda d: (d["date"], d["evidence"] == "filing"), reverse=True)

@@ -5,7 +5,7 @@
 industry: battery
 companies:
   - { id: catl,         name: CATL,              ticker: 300750.SZ,   cik: null,         qid: Q18653563 }
-  - { id: byd,          name: BYD,               ticker: 1211.HK,     cik: null,         qid: Q2608329 }
+  - { id: byd,          name: BYD,               ticker: 1211.HK,     cik: null,         qid: Q2608329, ashare: "002594" }
   - { id: tesla,        name: Tesla,             ticker: TSLA,        cik: "0001318605", qid: Q478214 }
   - { id: lges,         name: LG Energy,         ticker: 373220.KS,   cik: null,         qid: Q109464416 }
   - { id: panasonic,    name: Panasonic,         ticker: 6752.T,      cik: null,         qid: Q53247 }
@@ -17,9 +17,9 @@ companies:
   - { id: toshiba,      name: Toshiba,           ticker: 6502.T,      cik: null,         qid: Q49125 }
   - { id: clarios,      name: Clarios,           ticker: null,        cik: null,         qid: Q142244364 }
   - { id: svolt,        name: SVOLT,             ticker: null,        cik: null,         qid: Q121298604 }
-  - { id: aesc,         name: AESC,              ticker: null,        cik: null,         qid: Q787901 }
+  - { id: aesc,         name: AESC,              ticker: null,        cik: null,         qid: Q787901, newsQuery: 'AESC (battery OR batteries OR plant OR Envision)', newsContext: "batter|EV\\b|plant|factory|Envision|Nissan|gigafactory|cell" }
   - { id: sunwoda,      name: Sunwoda,           ticker: 300207.SZ,   cik: null,         qid: Q112943834 }
-  - { id: lishen,       name: Tianjin Lishen,    ticker: null,        cik: null,         qid: Q137546781 }
+  - { id: lishen,       name: Tianjin Lishen,    ticker: null,        cik: null,         qid: Q137546781, aliases: [Lishen] }
   - { id: northvolt,    name: Northvolt,         ticker: null,        cik: null,         qid: Q28913869 }
   - { id: exide,        name: Exide Industries,  ticker: EXIDEIND.NS, cik: null,         qid: Q5420252 }
   - { id: quantumscape, name: QuantumScape,      ticker: QS,          cik: "0001811414", qid: Q99036143 }
