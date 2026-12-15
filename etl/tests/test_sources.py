@@ -1231,3 +1231,40 @@ def test_sidebar_source_names_match_registry():
     block = nav[nav.index("export const DATA_SOURCES = ["):]
     names = re.findall(r'"([^"]+)"', block[:block.index("];")])
     assert names == [n for n, *_rest, kind in R.SOURCES if kind == "feed"]
+
+
+def test_sec_patent_statements_parse_each_basis():
+    from sources import sec_patents as SP
+    S = {
+        "amd": "As of December 27, 2025, we had approximately 7,200 patents in the United States and approximately 2,200 patent applications pending in the United States. Including United States and foreign matters, we have approximately 18,900 patent matters worldwide consisting of approximately 12,600 issued patents and 6,300 patent applications pending.",
+        "micron": "Patents and Licenses As of September 3, 2026, we have been granted over 62,000 patents and we owned approximately 15,500 active U.S. patents and 8,000 active foreign patents.",
+        "kla": "As of June 30, 2026, we owned over 9,100 active patents in the U.S. and other countries and had over 3,600 U.S. and foreign patent applications pending.",
+        "adi": "As of October 31, 2026, we held 4,625 U.S. patents and 431 published pending U.S. applications.",
+        "nxp": "We have a broad portfolio of approximately 9,500 patent families (each patent family includes all patents and patent applications originating from the same invention).",
+        "alibaba": "As of March 31, 2026, we had around 19,100 issued patents and approximately 8,100 publicly filed patent applications in China, and approximately 5,500 issued patents and approximately 1,800 publicly filed patent applications in various other countries and jurisdictions globally.",
+        "qs": "As of December 31, 2025, we owned, or licensed on an exclusive basis, more than 180 issued U.S. patents and patent applications, and more than 220 granted foreign patents and patent applications.",
+        "bio": "In addition, he is the inventor or co-inventor of 13 patents, has edited or co-edited five books.",
+        "suit": "MCP seeks $ 66 million to $ 398 million in damages for royalties between the 2020 case filing and the 2023 patent expiration date.",
+    }
+    got = {k: SP.summarize(SP.statements(v)) for k, v in S.items()}
+    assert (got["amd"]["total"], got["amd"]["pending"], got["amd"]["scope"]) == (12600, 6300, "worldwide")
+    assert (got["micron"]["total"], got["micron"]["scope"]) == (23500, "sum of stated regions (US + other countries)")
+    assert (got["kla"]["total"], got["kla"]["pending"], got["kla"]["scope"]) == (9100, 3600, "worldwide")
+    assert (got["adi"]["total"], got["adi"]["pending"], got["adi"]["scope"]) == (4625, 431, "US only")
+    assert (got["nxp"]["total"], got["nxp"]["scope"]) == (9500, "patent families")
+    assert (got["alibaba"]["total"], got["alibaba"]["pending"]) == (24600, 9900)
+    assert got["alibaba"]["scope"].startswith("sum of stated regions (China")
+    assert (got["qs"]["total"], got["qs"]["scope"]) == (400, "patents + applications combined")
+    assert got["bio"] is None and got["suit"] is None
+
+
+def test_wits_tariff_label():
+    from sources import wits_tariff as W
+    xml = '<Obs TIME_PERIOD="2023" OBS_VALUE="3.70000004768372" TARIFFTYPE="MFN" />'
+    assert W.parse(xml) == 3.7 and W.parse("Not Found") is None
+    calls = []
+    look = lambda rep, hs: calls.append((rep, hs)) or (3.7, 2023)
+    assert W.label("USA", "Lithium Carbonate", look) == "3.7% MFN (USA 2023)"
+    assert W.label("Germany", "Cobalt", look) == "3.7% MFN (EU 2023)" and calls[-1] == ("918", "810520")
+    assert W.label("Taiwan", "Lithium", look).endswith("(Taiwan 2023)") and calls[-1][0] == "158"
+    assert W.label("Atlantis", "Lithium", look) == "—" and W.label("USA", "CoWoS Packaging", look) == "—"

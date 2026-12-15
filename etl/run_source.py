@@ -4,13 +4,13 @@ import sys
 import real_loader
 import warm
 from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
-                     sec_facts, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
-                     risks, scores, supplier_intel, materials_intel, summary, derive, registry)
+                     sec_facts, sec_patents, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
+                     risks, scores, supplier_intel, materials_intel, summary, derive, wits_tariff, registry)
 
 SOURCES = {m.__name__.rsplit(".", 1)[-1]: m
            for m in (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
-                     sec_facts, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
-                     risks, scores, supplier_intel, materials_intel, summary, derive, registry)}
+                     sec_facts, sec_patents, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
+                     risks, scores, supplier_intel, materials_intel, summary, derive, wits_tariff, registry)}
 
 
 def main() -> int:

@@ -14,10 +14,11 @@ from config import pg
 # (name, provides, cadence hours, datasets, key env var or None, kind)
 SOURCES = [
     ("Yahoo Finance", "Quotes, market caps, TTM financials", 24, ["financials", "financialsTTM"], None, "feed"),
-    ("SEC EDGAR", "US filings: 8-K/10-K/10-Q events, XBRL financials, deals", 24, ["filings", "financialHistory", "deals"], None, "feed"),
+    ("SEC EDGAR", "US filings: 8-K/10-K/10-Q events, XBRL financials, deals, company-stated patent counts", 24, ["filings", "financialHistory", "deals", "patents"], None, "feed"),
     ("Korea DART", "Korean filings and quarterly statements", 24, ["filings"], "DART_API_KEY", "feed"),
     ("Eastmoney announcements", "China A-share / HK filing index: deals and company news", 24, ["deals", "companyNews"], None, "feed"),
     ("UN Comtrade", "Bilateral trade lanes; producer shares for mapped HS codes", 24 * 30, ["shipments"], None, "feed"),
+    ("World Bank WITS (TRAINS)", "Applied MFN import tariffs on trade routes", 24 * 30, ["shipments", "materialLanes"], None, "feed"),
     ("GDELT DOC", "Global news by company", 24, ["news", "companyNews"], None, "feed"),
     ("GDELT Cloud", "Supplier / customer links stated in SEC filings", 24 * 7, ["filingRelationships"], "GDELT_CLOUD_API_KEY", "feed"),
     ("Hacker News (Algolia)", "Tech-press news for private AI companies", 24, ["companyNews"], None, "feed"),
