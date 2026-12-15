@@ -6,7 +6,7 @@ import { StatTile } from "@/components/ui/StatTile";
 import { CompanyLink } from "@/components/ui/CompanyLink";
 import { PoliticalImpactMap } from "@/components/risk/PoliticalImpactMap";
 
-const tensionColor = (t: number) => (t >= 70 ? "var(--risk-high)" : t >= 45 ? "var(--risk-med)" : "var(--risk-low)");
+const tensionColor = (t: number | null) => (t == null ? "var(--text-faint)" : t >= 70 ? "var(--risk-high)" : t >= 45 ? "var(--risk-med)" : "var(--risk-low)");
 const supplyColor = (r: string) => (r === "high" ? "#ef4444" : r === "medium" ? "#f59e0b" : "#34d399");
 
 function matchMaterial(edgeMat: string, name: string) {
@@ -96,7 +96,7 @@ export function PoliticalImpact({ geo, materials, edges }: { geo: GeoRisk[]; mat
         <div>
           <div className="mb-2 flex items-center justify-between">
             <span className="text-sm font-semibold">{country}</span>
-            {g && <span className="text-[11px]" style={{ color: tensionColor(g.tension) }}>tension {g.tension} · {g.role}</span>}
+            {g && <span className="text-[11px]" style={{ color: tensionColor(g.tension) }}>instability {g.tension ?? "n/a"} · {g.role}</span>}
           </div>
           <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">Materials sourced here</div>
           <div className="mt-1.5 space-y-2">
@@ -148,7 +148,7 @@ export function PoliticalImpact({ geo, materials, edges }: { geo: GeoRisk[]; mat
 
           {g && impact.mats.length > 0 && (
             <div className="mt-3 rounded-lg p-2 text-[11px]" style={{ background: `${tensionColor(g.tension)}18`, color: tensionColor(g.tension) }}>
-              Instability in {country} (tension {g.tension}) threatens output of {impact.mats.map((x) => x.material.name).join(", ")}
+              Instability in {country} (WGI instability {g.tension ?? "n/a"}) threatens output of {impact.mats.map((x) => x.material.name).join(", ")}
               {impact.companies.length > 0 && <> — directly impacting {impact.companies.join(", ")}</>}.
             </div>
           )}

@@ -5,16 +5,16 @@
 industry: battery
 companies:
   - { id: catl,         name: CATL,              ticker: 300750.SZ,   cik: null,         qid: Q18653563 }
-  - { id: byd,          name: BYD,               ticker: 1211.HK,     cik: null,         qid: Q2608329, ashare: "002594" }
+  - { id: byd,          name: BYD,               ticker: 1211.HK,     cik: null,         qid: Q2608329, ashare: "002594", thoth: byd }
   - { id: tesla,        name: Tesla,             ticker: TSLA,        cik: "0001318605", qid: Q478214 }
-  - { id: lges,         name: LG Energy,         ticker: 373220.KS,   cik: null,         qid: Q109464416 }
-  - { id: panasonic,    name: Panasonic,         ticker: 6752.T,      cik: null,         qid: Q53247 }
-  - { id: samsungsdi,   name: Samsung SDI,       ticker: 006400.KS,   cik: null,         qid: Q21120876 }
-  - { id: skon,         name: SK On,             ticker: null,        cik: null,         qid: Q131187782 }
+  - { id: lges,         name: LG Energy,         ticker: 373220.KS,   cik: null,         qid: Q109464416, thoth: lg-energy-solution }
+  - { id: panasonic,    name: Panasonic,         ticker: 6752.T,      cik: null,         qid: Q53247, thoth: panasonic }
+  - { id: samsungsdi,   name: Samsung SDI,       ticker: 006400.KS,   cik: null,         qid: Q21120876, thoth: samsung-sdi }
+  - { id: skon,         name: SK On,             ticker: null,        cik: null,         qid: Q131187782, thoth: sk-on }
   - { id: calb,         name: CALB,              ticker: 3931.HK,     cik: null,         qid: Q112276255 }
   - { id: eve,          name: EVE Energy,        ticker: 300014.SZ,   cik: null,         qid: Q105966435 }
   - { id: gotion,       name: Gotion,            ticker: 002074.SZ,   cik: null,         qid: Q67932360 }
-  - { id: toshiba,      name: Toshiba,           ticker: 6502.T,      cik: null,         qid: Q49125 }
+  - { id: toshiba,      name: Toshiba,           ticker: 6502.T,      cik: null,         qid: Q49125, thoth: toshiba }
   - { id: clarios,      name: Clarios,           ticker: null,        cik: null,         qid: Q142244364 }
   - { id: svolt,        name: SVOLT,             ticker: null,        cik: null,         qid: Q121298604 }
   - { id: aesc,         name: AESC,              ticker: null,        cik: null,         qid: Q787901, newsQuery: 'AESC (battery OR batteries OR plant OR Envision)', newsContext: "batter|EV\\b|plant|factory|Envision|Nissan|gigafactory|cell" }

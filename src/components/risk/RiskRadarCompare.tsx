@@ -14,7 +14,10 @@ export interface CompareRadarSeries {
 
 const COMPOSITE = "Sector Composite";
 
-export function RiskRadarCompare({ compareRadar: series }: { compareRadar: CompareRadarSeries[] }) {
+export function RiskRadarCompare({ compareRadar: series, info = null }: {
+  compareRadar: CompareRadarSeries[];
+  info?: { insufficientData: string[]; axesWithoutData: string[]; source?: string } | null;
+}) {
   const industry = useIndustry();
   // Effective focus = whatever is hovered, else whatever is pinned (clicked).
   const [pinned, setPinned] = useState<string | null>(null);
@@ -120,6 +123,12 @@ export function RiskRadarCompare({ compareRadar: series }: { compareRadar: Compa
             ))}
           </div>
         )}
+        <p className="mt-2 text-[10px] text-[var(--text-faint)]">
+          Each axis is a computed risk sub-score (0–100, higher = more risk): geopolitical = World Bank WGI instability over the company&apos;s sites,
+          financial = 100 − filing-based health, cyber = the higher of product exposure (NVD high-severity CVEs, CISA KEV) and the THOTH incident record. Sector Composite = median.
+          {info?.axesWithoutData?.length ? ` Not enough data yet: ${info.axesWithoutData.join(", ")}.` : ""}
+          {info?.insufficientData?.length ? ` Not drawn (missing an axis): ${info.insufficientData.join(", ")}.` : ""}
+        </p>
       </Panel>
     </div>
   );

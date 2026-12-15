@@ -7,7 +7,7 @@ a deterministic seed. Read-only over other datasets (runs after scores)."""
 import hashlib
 import entities
 from real_loader import read_dataset
-from sources.geoutil import COUNTRY_TENSION
+from sources.geoutil import political as wgi_political
 
 # Supplier -> HQ country (covers every name appearing in supplierEdges).
 SUPPLIER_COUNTRY = {
@@ -65,7 +65,7 @@ def build_profiles(edges: list[dict], scores: dict, name_to_id: dict) -> list[di
         country = SUPPLIER_COUNTRY.get(name, "Global")
         cid = name_to_id.get(name.strip().lower())
         tracked_scores = scores.get(cid) if cid else None
-        political = COUNTRY_TENSION.get(country, 50)
+        political = wgi_political(country)
         disaster = DISASTER.get(country, 40)
         if tracked_scores:  # supplier is a tracked company -> reuse its real scores
             risk = {"financial": tracked_scores["financial"], "cyber": tracked_scores["cyber"],

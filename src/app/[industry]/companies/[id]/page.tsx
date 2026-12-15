@@ -19,6 +19,7 @@ import {
   getCompanyNews,
   getFinancialHealth,
   getFinancialCheck,
+  getCyberPosture,
   getDeals,
 } from "@/lib/provider";
 import { INDUSTRIES, type Industry } from "@/lib/types";
@@ -34,7 +35,7 @@ export default async function Page({ params }: { params: Promise<{ industry: Ind
     if (!home) notFound();
     return <CompanyNotTracked id={id} industry={industry} home={home.industry} name={home.company.name} />;
   }
-  const [meta, ttm, facilities, news, patents, holdings, filings, history, scores, summary, supplierEdges, filingRelationships, companyNews, health, check, allDeals] = await Promise.all([
+  const [meta, ttm, facilities, news, patents, holdings, filings, history, scores, summary, supplierEdges, filingRelationships, companyNews, health, check, allDeals, posture] = await Promise.all([
     getCompanyMeta(industry, id),
     getFinancialsTTM(industry, id),
     getFacilities(industry),
@@ -51,6 +52,7 @@ export default async function Page({ params }: { params: Promise<{ industry: Ind
     getFinancialHealth(industry, id),
     getFinancialCheck(industry, id),
     Promise.all(INDUSTRIES.map((i) => getDeals(i))),
+    getCyberPosture(industry, id),
   ]);
   // This company's deals, plus deals in any industry that name it as the counterparty (#86).
   const deals = allDeals.flat().filter((d) => d.companyId === id || d.counterparty === company.name)
@@ -75,6 +77,7 @@ export default async function Page({ params }: { params: Promise<{ industry: Ind
       health={health}
       check={check}
       deals={deals}
+      posture={posture}
     />
   );
 }

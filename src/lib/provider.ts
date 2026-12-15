@@ -9,7 +9,7 @@ import type {
   SankeyData, Kpi, SupplierEdge, SupplierProfile, RawMaterial, TradeShipment, GraphData,
   Policy, EsgProfile, GeoRisk, Chokepoint, MarketIntel,
   SourceInfo, AlertItem, IndustryData, Holdings, Filing, FinancialHistory,
-  Scores, Risk, Cyber,
+  Scores, Risk, Cyber, CyberPosture,
 } from "@/lib/types";
 
 const ds = <T>(industry: string, name: string, fallback: T) => readDataset<T>(industry, name, fallback);
@@ -37,6 +37,8 @@ export const getPolicies = (i: Industry) => ds<Policy[]>(i, "policies", []);
 export const getEsgProfiles = (i: Industry) => ds<EsgProfile[]>(i, "esg", []);
 export const getGeoRisks = (i: Industry) => ds<GeoRisk[]>(i, "geo", []);
 export const getCompareRadar = (i: Industry) => ds<unknown>(i, "compareRadar", null);
+export const getCompareRadarInfo = (i: Industry) =>
+  ds<{ insufficientData: string[]; axesWithoutData: string[]; source?: string } | null>(i, "compareRadarInfo", null);
 export const getMarketIntel = (i: Industry) =>
   ds<MarketIntel>(i, "marketIntel", { inventoryRatio: [], leadTimes: [], utilization: [] });
 export const getAlerts = (i: Industry) => ds<AlertItem[]>(i, "alerts", []);
@@ -68,6 +70,8 @@ export async function getRisks(i: Industry, id: string): Promise<Risk[]> {
 export async function getAllRisks(i: Industry): Promise<Record<string, Risk[]>> {
   return ds<Record<string, Risk[]>>(i, "risks", {});
 }
+export const getCyberPosture = async (i: Industry, id: string) =>
+  (await ds<Record<string, CyberPosture>>(i, "cyberPosture", {}))[id] ?? null;
 export async function getCyber(i: Industry, id: string): Promise<Cyber | null> {
   const all = await ds<Record<string, Cyber>>(i, "cyber", {});
   return all[id] ?? null;

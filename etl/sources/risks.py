@@ -4,7 +4,7 @@ financial weakness) so `source` always traces to data. Recovery time + actions
 are per-category heuristics; 'projection' items are flagged in `source`."""
 import entities
 from real_loader import read_dataset
-from sources.geoutil import country_tension
+from sources.geoutil import country_tension, geo_index
 
 # category -> (recommended actions, typical recovery days)
 PLAYBOOK = {
@@ -30,7 +30,7 @@ def build_risks(ctx: dict) -> list[dict]:
     cid, name = ctx["id"], ctx["name"]
     risks = []
     cyber = ctx.get("cyber") or {}
-    if cyber.get("score", 0) >= 45:
+    if (cyber.get("score") or 0) >= 45:
         kev = len(cyber.get("kevHits") or [])
         risks.append(_risk(cid, "cyber", f"Elevated cyber exposure ({cyber['score']}/100)",
                            cyber["score"], min(0.9, 0.3 + 0.15 * kev), 5e7 + kev * 2e7,
@@ -43,9 +43,9 @@ def build_risks(ctx: dict) -> list[dict]:
             risks.append(_risk(cid, "regulatory", f"Policy exposure: {p['title']}", sev, 0.7,
                                8e7, [], [], 0.7, "Federal Register / policy tracker"))
             break
-    country, tension = ctx.get("geoCountry", ""), ctx.get("geoTension", 0)
-    if country and tension >= 55:
-        risks.append(_risk(cid, "geopolitical", f"Geopolitical tension in {country} ({tension})",
+    country, tension = ctx.get("geoCountry", ""), ctx.get("geoTension")
+    if country and tension is not None and tension >= 55:
+        risks.append(_risk(cid, "geopolitical", f"Political instability in {country} (World Bank WGI {tension})",
                            tension, tension / 120, 1.2e8, [], [], 0.65,
                            f"Geo risk index ({country})"))
     sole = [e for e in (ctx.get("supplierEdges") or []) if e.get("buyer") == name and e.get("risk") == "high"]
@@ -66,12 +66,12 @@ def run(industry: str = "semiconductor") -> dict:
     health = read_dataset(industry, "financialHealth") or {}
     cyber = read_dataset(industry, "cyber") or {}
     policies = read_dataset(industry, "policies") or []
-    geo = read_dataset(industry, "geo") or []
+    idx = geo_index()
     edges = read_dataset(industry, "supplierEdges") or []
     out = {}
     for e in entities.load(industry):
         m = meta.get(e["id"], {})
-        country, tension = country_tension(e["id"], geo)
+        country, tension = country_tension(e["id"], idx)
         ctx = {"id": e["id"], "name": e["name"], "cyber": cyber.get(e["id"]),
                "policies": policies, "geoCountry": country, "geoTension": tension,
                "supplierEdges": edges, "healthScore": (health.get(e["id"]) or {}).get("score")}

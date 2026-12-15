@@ -10,6 +10,7 @@ import {
   type CompanyMeta,
   type FinancialHealth,
   type Deal,
+  type CyberPosture,
   type FinancialCheck,
   type Facility,
   type FinancialTTMPoint,
@@ -52,6 +53,7 @@ export function CompanyProfile({
   health = null,
   check = null,
   deals = [],
+  posture = null,
 }: {
   id: string;
   company: Company;
@@ -71,6 +73,7 @@ export function CompanyProfile({
   health?: FinancialHealth | null;
   check?: FinancialCheck | null;
   deals?: Deal[];
+  posture?: CyberPosture | null;
 }) {
   const industry = useIndustry();
   const [allNewsShown, setAllNewsShown] = useState(false);
@@ -228,6 +231,41 @@ export function CompanyProfile({
         <p className="text-[10px] text-[var(--text-faint)]">
           Not cross-checked: no machine-readable government filing is available to us for this listing (e.g. China CNINFO, Japan EDINET, EU issuers); figures are Yahoo Finance&apos;s.
         </p>
+      )}
+
+      {posture && (
+        <Panel title={`Cyber Incident Record · ${posture.score}/100 · last 12 months`}>
+          {posture.incidents.length ? (
+            <ul className="space-y-2">
+              {posture.incidents.map((inc) => (
+                <li key={inc.start} className="text-xs">
+                  <div className="flex flex-wrap items-center gap-2 text-[var(--text-dim)]">
+                    <span className="tabular-nums">{inc.start === inc.end ? inc.start : `${inc.start} → ${inc.end}`}</span>
+                    <span>{inc.headlines} report{inc.headlines > 1 ? "s" : ""}</span>
+                    {inc.severe && <span className="rounded px-1 text-[10px] font-semibold uppercase" style={{ background: "#ef444422", color: "#ef4444" }}>ransomware / shutdown</span>}
+                    {inc.leak > 0 && <span className="rounded px-1 text-[10px] uppercase" style={{ background: "#f59e0b22", color: "#f59e0b" }}>leak-site claim (unverified)</span>}
+                    {inc.filing > 0 && <span className="rounded px-1 text-[10px] uppercase" style={{ background: "#34d39922", color: "#34d399" }}>incident filing</span>}
+                  </div>
+                  {inc.sample.map((h) => {
+                    const href = safeHref(h.url ?? "");
+                    return (
+                      <div key={h.date + h.title} className="mt-0.5 truncate">
+                        {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">{h.title}</a> : h.title}
+                        <span className="ml-1 text-[10px] text-[var(--text-faint)]">{h.source} · {h.date}</span>
+                      </div>
+                    );
+                  })}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-[var(--text-faint)]">No cyber incidents involving {company.name} found in the last 12 months.</p>
+          )}
+          <p className="mt-2 text-[10px] text-[var(--text-faint)]">
+            Source: THOTH cyber-news tracker (news in 49 languages, ransomware.live leak-site claims, MOPS / SEC / DART filings), exported {posture.exportedAt ?? "—"}.
+            Score = 100 × (1 − e^(−points/50)); each incident scores 15 + 5·log₂(reports), capped at 40, plus 20 for ransomware or a shutdown, and counts half after 90 days; leak claims add 15 each and filings 20 each.
+          </p>
+        </Panel>
       )}
 
       <Panel title={`Deals & Agreements (${deals.length}) · last 12 months`} bodyClassName="overflow-x-auto">

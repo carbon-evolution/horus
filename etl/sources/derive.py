@@ -7,12 +7,8 @@
     with a deterministic per-company seed, anchored to the sector composite so
     values stay plausible. The Sector Composite reference line is preserved.
 """
-import hashlib
 from real_loader import read_dataset
 
-AXES = ["Geopolitical", "Supplier Conc.", "Financial", "Operational",
-        "Regulatory", "ESG", "Raw Material", "Logistics"]
-EXPOSURE_GEO = {"low": 35, "medium": 58, "high": 82}
 
 
 def build_kpis(seeded: list[dict], counts: dict[str, int | None]) -> list[dict]:
@@ -53,11 +49,6 @@ def kpi_counts(companies, news, facilities, materials, policies, edges, profiles
         "Policy & Regulatory Updates": len(policies),
         "News Impacting Markets": len(news),
     }
-
-
-def _seed(*parts: str) -> int:
-    """Stable cross-process hash (Python's hash() is salted per run)."""
-    return int(hashlib.md5("|".join(parts).encode()).hexdigest()[:8], 16)
 
 
 def _cap_num(s: str) -> float:
@@ -136,42 +127,41 @@ def _esg_score(profile: dict) -> int:
     return _clamp(emissions + sourcing, 15, 92)
 
 
-def _derive_axes(cid: str, name: str, composite: list[int], meta: dict, esg: dict) -> list[int]:
-    """Per-company axis values: jitter around the sector composite, then override
-    the axes we have a real signal for (financial health, exposure, ESG)."""
-    vals = [_clamp(composite[i] + (_seed(cid, AXES[i]) % 37 - 18)) for i in range(len(AXES))]
-    if meta:
-        if isinstance(meta.get("healthScore"), (int, float)):
-            vals[2] = _clamp(100 - meta["healthScore"], 10, 90)   # Financial risk = inverse health
-        if meta.get("exposure") in EXPOSURE_GEO:
-            vals[0] = _clamp(EXPOSURE_GEO[meta["exposure"]] + (_seed(cid, "geo") % 11 - 5), 20, 90)
-    if esg:
-        vals[5] = _esg_score(esg)                                  # ESG risk from emissions
-    return vals
+RADAR_AXES = [  # (axis label, scores key) - every value is a computed sub-score (#92)
+    ("Geopolitical", "geopolitical"), ("Supplier Dependency", "supplierDependency"),
+    ("Customer Dependency", "customerDependency"), ("Financial", "financial"),
+    ("Cyber", "cyber"), ("ESG", "esg"),
+]
 
 
-def build_compare_radar(companies: list[dict], curated: list[dict],
-                        meta_map: dict, esg_list: list[dict]) -> list[dict]:
-    """One risk series per tracked company + the curated Sector Composite."""
-    if not companies or not curated:
-        return curated  # nothing to expand from — keep the fixture as-is
-    composite_entry = next((s for s in curated if s["entity"] == "Sector Composite"), None)
-    composite = [a["value"] for a in composite_entry["axes"]] if composite_entry else [55] * len(AXES)
-    curated_by_name = {s["entity"]: s for s in curated if s["entity"] != "Sector Composite"}
-    esg_by_name = {e["company"]: e for e in esg_list}
-
-    series: list[dict] = []
-    for idx, c in enumerate(companies):
-        name = c.get("name", c.get("id"))
-        if name in curated_by_name:            # keep the analyst-curated leaders verbatim
-            series.append(curated_by_name[name])
-            continue
-        vals = _derive_axes(c["id"], name, composite, meta_map.get(c["id"], {}), esg_by_name.get(name, {}))
-        series.append({"entity": name, "color": _color(idx),
-                       "axes": [{"axis": AXES[i], "value": vals[i]} for i in range(len(AXES))]})
-    if composite_entry:
-        series.append(composite_entry)
-    return series
+def build_compare_radar(companies: list[dict], scores: dict) -> dict:
+    """Per-company risk profile from the scores dataset (pure). An axis is kept
+    when enough companies have a value; a company is drawn only when
+    it has every kept axis (others are listed as lacking data). Axes: the three
+    best covered, plus any other that at least 75% of companies have. The Sector
+    Composite is the per-axis median of the drawn companies."""
+    from statistics import median
+    rows = [(c.get("name", c["id"]), scores.get(c["id"]) or {}) for c in companies]
+    n = len(rows) or 1
+    cov = {k: sum(1 for _, sc in rows if sc.get(k) is not None) for _, k in RADAR_AXES}
+    ranked = sorted((ax for ax in RADAR_AXES if cov[ax[1]]), key=lambda ax: -cov[ax[1]])
+    # the three best-covered axes, plus any other that 75% of companies have
+    chosen = {k for i, (_, k) in enumerate(ranked) if i < 3 or cov[k] * 4 >= n * 3}
+    keep = [ax for ax in RADAR_AXES if ax[1] in chosen]
+    series, missing = [], []
+    for idx, (name, sc) in enumerate(rows):
+        if keep and all(sc.get(k) is not None for _, k in keep):
+            series.append({"entity": name, "color": _color(idx),
+                           "axes": [{"axis": lab, "value": sc[k]} for lab, k in keep]})
+        else:
+            missing.append(name)
+    if series:
+        series.append({"entity": "Sector Composite", "color": "#94a3b8",
+                       "axes": [{"axis": lab, "value": round(median(a["value"] for s in series for a in s["axes"] if a["axis"] == lab))}
+                                for lab, _ in keep]})
+    dropped = [lab for lab, k in RADAR_AXES if (lab, k) not in keep]
+    return {"series": series, "insufficientData": missing, "axesWithoutData": dropped,
+            "source": "Composite risk sub-scores (scores dataset): WGI, filings, NVD, supplier graph"}
 
 
 # Major manufacturing/consuming hubs per industry — the destination column of the
@@ -260,11 +250,7 @@ def run(industry: str = "semiconductor") -> dict:
     seeded = read_dataset(industry, "kpis") or []
     companies = read_dataset(industry, "companies") or []
     news = read_dataset(industry, "news") or []
-    curated = read_dataset(industry, "compareRadar") or []
-    meta_map = read_dataset(industry, "companyMeta") or {}
     health = read_dataset(industry, "financialHealth") or {}
-    meta_map = {k: {**v, "healthScore": (health.get(k) or {}).get("score")} for k, v in meta_map.items()}
-    esg_list = read_dataset(industry, "esg") or []
     materials = read_dataset(industry, "materials") or []
     geo = read_dataset(industry, "geo") or []
     out = {
@@ -272,8 +258,12 @@ def run(industry: str = "semiconductor") -> dict:
             companies, news, read_dataset(industry, "facilities") or [], materials,
             read_dataset(industry, "policies") or [], read_dataset(industry, "supplierEdges") or [],
             read_dataset(industry, "supplierProfiles") or [], geo)),
-        "compareRadar": build_compare_radar(companies, curated, meta_map, esg_list),
     }
+    cr = build_compare_radar(companies, read_dataset(industry, "scores") or {})
+    out["compareRadar"] = cr["series"]
+    out["compareRadarInfo"] = {k: v for k, v in cr.items() if k != "series"}
+    comp = next((x for x in cr["series"] if x["entity"] == "Sector Composite"), None)
+    out["radar"] = comp["axes"] if comp else []
     if materials:
         out["sankey"] = build_material_sankey(materials, industry)
         out["materialLanes"] = build_material_lanes(materials, industry, geo)

@@ -3,22 +3,22 @@
 industry: semiconductor
 companies:
   - { id: nvidia,   name: NVIDIA,            ticker: NVDA,      cik: "0001045810", qid: Q182477 }
-  - { id: tsmc,     name: TSMC,              ticker: TSM,       cik: "0001046179", qid: Q713418, twse: "2330" }  # Taiwan listing for TWSE filed statements (#84)
-  - { id: samsung,  name: Samsung,           ticker: 005930.KS, cik: null,         qid: Q20718 }
-  - { id: asml,     name: ASML,              ticker: ASML,      cik: "0000937966", qid: Q297879 }
+  - { id: tsmc,     name: TSMC,              ticker: TSM,       cik: "0001046179", qid: Q713418, twse: "2330", thoth: tsmc }  # Taiwan listing for TWSE filed statements (#84)
+  - { id: samsung,  name: Samsung,           ticker: 005930.KS, cik: null,         qid: Q20718, thoth: samsung-electronics }
+  - { id: asml,     name: ASML,              ticker: ASML,      cik: "0000937966", qid: Q297879, thoth: asml }
   - { id: intel,    name: Intel,             ticker: INTC,      cik: "0000050863", qid: Q248 }
-  - { id: skhynix,  name: SK hynix,          ticker: 000660.KS, cik: null,         qid: Q370719 }
+  - { id: skhynix,  name: SK hynix,          ticker: 000660.KS, cik: null,         qid: Q370719, thoth: sk-hynix }
   - { id: qualcomm, name: Qualcomm,          ticker: QCOM,      cik: "0000804328", qid: Q544847 }
   - { id: micron,   name: Micron,            ticker: MU,        cik: "0000723125", qid: Q1197548 }
   - { id: ti,       name: Texas Instruments, ticker: TXN,       cik: "0000097476", qid: Q193412 }
-  - { id: infineon, name: Infineon,          ticker: IFX.DE,    cik: null,         qid: Q311394 }
+  - { id: infineon, name: Infineon,          ticker: IFX.DE,    cik: null,         qid: Q311394, thoth: infineon }
   - { id: broadcom, name: Broadcom,          ticker: AVGO,      cik: "0001730168", qid: Q790060 }
   - { id: amd,      name: AMD,               ticker: AMD,       cik: "0000002488", qid: Q128896 }
   - { id: amat,     name: Applied Materials, ticker: AMAT,      cik: "0000006951", qid: Q621610 }
   - { id: lam,      name: Lam Research,      ticker: LRCX,      cik: "0000707549", qid: Q1342041 }
-  - { id: tel,      name: Tokyo Electron,    ticker: 8035.T,    cik: null,         qid: Q1351484 }
+  - { id: tel,      name: Tokyo Electron,    ticker: 8035.T,    cik: null,         qid: Q1351484, thoth: tokyo-electron }
   - { id: arm,      name: Arm Holdings,      ticker: ARM,       cik: "0001973239", qid: Q296782 }
-  - { id: mediatek, name: MediaTek,          ticker: 2454.TW,   cik: null,         qid: Q699848 }
+  - { id: mediatek, name: MediaTek,          ticker: 2454.TW,   cik: null,         qid: Q699848, thoth: mediatek }
   - { id: kla,      name: KLA,               ticker: KLAC,      cik: "0000319201", qid: Q624649 }
-  - { id: nxp,      name: NXP,               ticker: NXPI,      cik: "0001413447", qid: Q1155668 }
+  - { id: nxp,      name: NXP,               ticker: NXPI,      cik: "0001413447", qid: Q1155668, thoth: nxp }
   - { id: adi,      name: Analog Devices,    ticker: ADI,       cik: "0000006281", qid: Q484930 }

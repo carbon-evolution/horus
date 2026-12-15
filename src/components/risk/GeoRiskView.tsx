@@ -25,7 +25,8 @@ interface CpExposure {
 
 export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, edges }: { geo: GeoRisk[]; chokepoints: Chokepoint[]; shipments: TradeShipment[]; materials: RawMaterial[]; edges: SupplierEdge[] }) {
   const industry = useIndustry();
-  const geo = [...allGeo].sort((a, b) => b.tension - a.tension);
+  const geo = [...allGeo].sort((a, b) => (b.tension ?? -1) - (a.tension ?? -1));
+  const wgiYear = allGeo.find((g) => g.year)?.year;
   const [openCp, setOpenCp] = useState<string | null>(null);
   const [tab, setTab] = useState<"maritime" | "political">("maritime");
 
@@ -55,7 +56,7 @@ export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, ed
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Geopolitical Risk" subtitle={`${INDUSTRY_LABEL[industry]} · sovereign tension, maritime chokepoints and localization`} />
+      <PageHeader title="Geopolitical Risk" subtitle={`${INDUSTRY_LABEL[industry]} · political instability (World Bank WGI), maritime chokepoints and where tracked companies operate`} />
 
       {/* ── Maritime Chokepoints + Political Instability (tabbed) ── */}
       <Panel title={tab === "maritime" ? "Maritime Chokepoint Exposure" : "Political Instability → Supply Impact"}>
@@ -155,8 +156,7 @@ export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, ed
             <tr className="text-left text-[11px] text-[var(--text-dim)]">
               <th className="pb-2 font-medium">Country</th>
               <th className="pb-2 font-medium">Strategic Role</th>
-              <th className="pb-2 font-medium">Tension</th>
-              <th className="pb-2 text-right font-medium">Localization</th>
+              <th className="pb-2 font-medium" title="100 − World Bank WGI Political Stability score">Political instability</th>
               <th className="pb-2 font-medium">Chokepoints</th>
             </tr>
           </thead>
@@ -164,16 +164,20 @@ export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, ed
             {geo.map((g) => (
               <tr key={g.country} className="border-t border-[var(--panel-border)] align-top">
                 <td className="py-2.5 whitespace-nowrap font-medium">{g.flag} {g.country}</td>
-                <td className="max-w-xs py-2.5 text-[var(--text-dim)]">{g.role}</td>
+                <td className="max-w-xs py-2.5 text-[var(--text-dim)]">
+                  {g.role}
+                  {g.roleSource === "curated" && <span className="ml-1 text-[9px] uppercase text-[var(--text-faint)]">curated</span>}
+                </td>
                 <td className="py-2.5">
+                  {g.tension != null ? (
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[var(--panel-2)]">
                       <div className="h-full rounded-full" style={{ width: `${g.tension}%`, background: tensionColor(g.tension) }} />
                     </div>
                     <span className="text-xs tabular-nums" style={{ color: tensionColor(g.tension) }}>{g.tension}</span>
                   </div>
+                  ) : <span className="text-xs text-[var(--text-faint)]">no data</span>}
                 </td>
-                <td className="py-2.5 text-right tabular-nums text-[var(--text-dim)]">{g.localization}%</td>
                 <td className="py-2.5">
                   <div className="flex flex-wrap gap-1">
                     {g.chokepoints.length ? g.chokepoints.map((c) => (
@@ -185,6 +189,9 @@ export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, ed
             ))}
           </tbody>
         </table>
+        <p className="mt-2 text-[10px] text-[var(--text-faint)]">
+          Political instability = 100 − World Bank Worldwide Governance Indicators &ldquo;Political Stability and Absence of Violence&rdquo; score{wgiYear ? ` (${wgiYear})` : ""}. It measures the likelihood of internal instability or political violence, not cross-border tension. Roles marked curated are hand-written notes; the rest come from mapped sites and material producers.
+        </p>
       </Panel>
     </div>
   );
