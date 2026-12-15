@@ -59,7 +59,8 @@ export function CompaniesPatents({
   const chart = patents.map((p) => ({ company: p.company, total: p.total }));
 
   const totalPatents = patents.reduce((s, p) => s + p.total, 0);
-  const totalPending = patents.reduce((s, p) => s + p.pending, 0);
+  const pendingKnown = patents.filter((p) => p.pending != null);
+  const totalPending = pendingKnown.reduce((s, p) => s + (p.pending ?? 0), 0);
   const leader = patents[0];
   const domainTotals = patents.flatMap((p) => p.categories).reduce<Record<string, number>>((a, c) => ((a[c.name] = (a[c.name] ?? 0) + c.count), a), {});
   const topDomain = Object.entries(domainTotals).sort((a, b) => b[1] - a[1])[0];
@@ -81,8 +82,10 @@ export function CompaniesPatents({
     return hq ? [{ name: p.company, total: p.total, lat: hq.lat, lng: hq.lng, city: hq.city, country: hq.country }] : [];
   });
 
-  const summary =
-    `${totalPatents.toLocaleString()} active patents across ${patents.length} tracked ${INDUSTRY_LABEL[industry]} companies, with ${totalPending.toLocaleString()} pending. ` +
+  const summary = !patents.length
+    ? `No patent data yet for ${INDUSTRY_LABEL[industry]}. Patent counts will come from the USPTO API once its key is added; R&D spend below is from company filings.`
+    : `${totalPatents.toLocaleString()} granted patents across ${patents.length} tracked ${INDUSTRY_LABEL[industry]} companies (USPTO)` +
+    (pendingKnown.length ? `, with ${totalPending.toLocaleString()} pending. ` : ". ") +
     (leader ? `${leader.company} leads the portfolio (${leader.total.toLocaleString()} patents). ` : "") +
     (intensityLeader ? `${intensityLeader.company} runs the highest R&D intensity at ${intensityLeader.rndPct.toFixed(1)}% of revenue. ` : "") +
     (topDomain ? `Innovation is concentrated in ${topDomain[0]}, the most-patented technology domain — a signal of where the next competitive edge is being built.` : "");
@@ -92,8 +95,8 @@ export function CompaniesPatents({
       <PageHeader title="Research & Patents" subtitle={`${INDUSTRY_LABEL[industry]} · intellectual-property output and technology domains`} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label="Active Patents" value={totalPatents.toLocaleString()} icon="FileText" accent="#38bdf8" />
-        <StatTile label="Pending" value={totalPending.toLocaleString()} icon="Clock" accent="#f59e0b" />
+        <StatTile label="Granted Patents" value={patents.length ? totalPatents.toLocaleString() : "—"} icon="FileText" accent="#38bdf8" sub={patents.length ? "USPTO" : "USPTO key pending"} />
+        <StatTile label="Pending" value={pendingKnown.length ? totalPending.toLocaleString() : "—"} icon="Clock" accent="#f59e0b" />
         <StatTile label="Top Innovator" value={leader?.total.toLocaleString() ?? "—"} sub={leader?.company} icon="Award" accent="#a78bfa" />
         <StatTile label="Lead Domain" value={topDomain?.[0] ?? "—"} icon="Cpu" accent="#34d399" />
       </div>
@@ -180,7 +183,7 @@ export function CompaniesPatents({
                 <tr key={p.company} className="border-t border-[var(--panel-border)]">
                   <td className="py-2 font-medium"><CompanyLink name={p.company} /></td>
                   <td className="py-2 text-right tabular-nums">{p.total.toLocaleString()}</td>
-                  <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{p.pending.toLocaleString()}</td>
+                  <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{p.pending != null ? p.pending.toLocaleString() : "—"}</td>
                   <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{r?.rndExpense ?? "—"}</td>
                   <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{r?.rndPctRevenue ?? "—"}</td>
                   <td className="py-2 text-[var(--text-dim)]">{p.categories.map((c) => c.name).join(", ")}</td>

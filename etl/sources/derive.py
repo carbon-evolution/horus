@@ -15,18 +15,44 @@ AXES = ["Geopolitical", "Supplier Conc.", "Financial", "Operational",
 EXPOSURE_GEO = {"low": 35, "medium": 58, "high": 82}
 
 
-def build_kpis(seeded: list[dict], companies_count: int, news_count: int) -> list[dict]:
-    computed = {
-        "Companies Tracked": str(companies_count) if companies_count else None,
-        "News Impacting Markets": str(news_count) if news_count else None,
-    }
+def build_kpis(seeded: list[dict], counts: dict[str, int | None]) -> list[dict]:
+    """Every KPI card is a count of what the app actually tracks (#90). The seed
+    supplies only label, icon and colour; a card with nothing to count shows "—"
+    and `sub` says what it counts."""
     out = []
     for k in seeded:
         k = dict(k)
-        if computed.get(k["label"]):
-            k["value"] = computed[k["label"]]
+        n = counts.get(k["label"])
+        k["value"] = f"{n:,}" if n else "—"
+        if k["label"] in KPI_SUB:
+            k["sub"] = KPI_SUB[k["label"]]
         out.append(k)
     return out
+
+
+KPI_SUB = {
+    "Companies Tracked": "in this industry",
+    "Suppliers & Vendors Monitored": "named in the supplier graph",
+    "Facilities Worldwide": "mapped sites of tracked companies",
+    "Raw Materials Tracked": "with trade data",
+    "Countries Monitored": "with a mapped site or geopolitical profile",
+    "Policy & Regulatory Updates": "Federal Register + curated rules",
+    "News Impacting Markets": "headlines in the industry feed",
+}
+
+
+def kpi_counts(companies, news, facilities, materials, policies, edges, profiles, geo) -> dict[str, int | None]:
+    suppliers = {e.get("supplier") for e in edges} | {p.get("name") for p in profiles}
+    countries = {f.get("country") for f in facilities} | {g.get("country") for g in geo}
+    return {
+        "Companies Tracked": len(companies),
+        "Suppliers & Vendors Monitored": len(suppliers - {None, ""}),
+        "Facilities Worldwide": len(facilities),
+        "Raw Materials Tracked": len(materials),
+        "Countries Monitored": len(countries - {None, ""}),
+        "Policy & Regulatory Updates": len(policies),
+        "News Impacting Markets": len(news),
+    }
 
 
 def _seed(*parts: str) -> int:
@@ -242,7 +268,10 @@ def run(industry: str = "semiconductor") -> dict:
     materials = read_dataset(industry, "materials") or []
     geo = read_dataset(industry, "geo") or []
     out = {
-        "kpis": build_kpis(seeded, len(companies), len(news)),
+        "kpis": build_kpis(seeded, kpi_counts(
+            companies, news, read_dataset(industry, "facilities") or [], materials,
+            read_dataset(industry, "policies") or [], read_dataset(industry, "supplierEdges") or [],
+            read_dataset(industry, "supplierProfiles") or [], geo)),
         "compareRadar": build_compare_radar(companies, curated, meta_map, esg_list),
     }
     if materials:
@@ -251,7 +280,11 @@ def run(industry: str = "semiconductor") -> dict:
     # Merge a live market snapshot into the (otherwise curated) marketIntel so the
     # Market Intelligence page shows real quotes, not just static inventory data.
     snapshot = build_market_snapshot(companies)
-    if snapshot:
-        market = read_dataset(industry, "marketIntel") or {}
-        out["marketIntel"] = {**market, "marketSnapshot": snapshot}
+    # Market intel holds only real data (#90): live quotes and days of inventory
+    # from quarterly statements. Lead times and utilisation have no free source,
+    # so they are empty and the page says so.
+    inv = read_dataset(industry, "inventoryDays") or {}
+    out["marketIntel"] = {"inventoryRatio": inv.get("quarters") or [], "inventorySource": inv.get("source"),
+                          "inventoryMethod": inv.get("method"), "leadTimes": [], "utilization": [],
+                          **({"marketSnapshot": snapshot} if snapshot else {})}
     return out

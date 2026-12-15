@@ -398,7 +398,7 @@ def test_normalize_patents():
                              cpc_counts={"G06": 934, "H01": 560, "G11": 373, "B60": 12})
     assert rows["company"] == "NVIDIA"
     assert rows["total"] == 1867
-    assert rows["pending"] > 0
+    assert rows["pending"] is None   # not estimated (#90)
     assert len(rows["categories"]) == 3
     assert rows["categories"][0]["count"] >= rows["categories"][1]["count"]
 
@@ -451,16 +451,17 @@ def test_normalize_article():
 from sources.derive import build_kpis
 
 
-def test_build_kpis_patches_values_keeps_style():
+def test_build_kpis_are_counts_only():
     seeded = [{"label": "Companies Tracked", "value": "99", "icon": "Building2", "accent": "#3b82f6"},
-              {"label": "News Impacting Markets", "value": "152", "icon": "Newspaper", "accent": "#f59e0b"},
-              {"label": "Facilities Worldwide", "value": "1,246", "icon": "Factory", "accent": "#34d399"}]
-    kpis = build_kpis(seeded, companies_count=10, news_count=23)
-    by = {k["label"]: k for k in kpis}
-    assert by["Companies Tracked"]["value"] == "10"
-    assert by["News Impacting Markets"]["value"] == "23"
-    assert by["Facilities Worldwide"]["value"] == "1,246"   # curated label untouched
-    assert by["Companies Tracked"]["icon"] == "Building2"   # style preserved
+              {"label": "Facilities Worldwide", "value": "1,246", "icon": "Factory", "accent": "#34d399"},
+              {"label": "Suppliers & Vendors Monitored", "value": "1,320", "icon": "Users", "accent": "#a78bfa"}]
+    from sources.derive import kpi_counts
+    counts = kpi_counts([{}] * 10, [], [{"country": "China"}] * 1200, [], [], [], [], [])
+    by = {k["label"]: k for k in build_kpis(seeded, counts)}
+    assert by["Companies Tracked"]["value"] == "10" and by["Companies Tracked"]["icon"] == "Building2"
+    assert by["Facilities Worldwide"]["value"] == "1,200"
+    assert by["Suppliers & Vendors Monitored"]["value"] == "—"          # nothing to count: no seeded number
+    assert counts["Countries Monitored"] == 1
 
 
 import pandas as pd
@@ -1148,3 +1149,12 @@ def test_ex_employer_is_not_a_party():
     alpha = {"id": "alphabet", "name": "Alphabet", "aliases": ["Google"]}
     item = {"headline": "SpaceX Faces Fresh Competition as Ex-Google CEO Eric Schmidt Lands Massive Deal", "date": "2026-12-15T00:00:00Z"}
     assert DL.news_deals(alpha, [item], [], "2026-01-01") == []
+
+
+def test_inventory_days_and_industry_median():
+    from sources.quarterly import inventory_days, industry_inventory
+    assert inventory_days({"2026-09-30": 50.0, "2026-06-30": 40.0}, {"2026-09-30": 91.0, "2026-06-30": 0}) == {"2026-09-30": 50.0}
+    per = {"a": {"2026-09-30": 30.0}, "b": {"2026-09-30": 60.0}, "c": {"2026-09-30": 90.0, "2026-06-30": 10.0}}
+    assert industry_inventory(per) == [{"period": "Q3'26", "value": 60.0, "companies": 3}]   # Q2 has 1 company: dropped
+    many = {f"c{i}": {"2026-09-30": 10.0, **({"2026-06-30": 5.0} if i < 5 else {})} for i in range(10)}
+    assert [q["period"] for q in industry_inventory(many)] == ["Q3'26"]          # 5 of 10 < 60%

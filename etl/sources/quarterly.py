@@ -62,6 +62,27 @@ def _row(df, names) -> dict:
     return {}
 
 
+def inventory_days(inv: dict, cogs: dict) -> dict:
+    """{period end: days of inventory} = inventory / quarterly cost of sales x 91 (pure).
+    Ratios are currency-free, so no FX is needed."""
+    return {e: round(inv[e] / cogs[e] * 91, 1) for e in inv if cogs.get(e) and cogs[e] > 0 and inv[e] >= 0}
+
+
+def industry_inventory(per_company: dict[str, dict]) -> list[dict]:
+    """Median days of inventory per calendar quarter across companies; a
+    quarter needs at least 3 companies and 60% of those reporting inventory,
+    so the median compares like with like (pure)."""
+    from statistics import median
+    by_q: dict[str, list[float]] = {}
+    for days in per_company.values():
+        for end, d in days.items():
+            by_q.setdefault(quarter_label(end), []).append(d)
+    keys = sorted(by_q, key=lambda q: (q[-2:], q[1]))   # "Q3'26" -> year, quarter
+    need = max(3, -(-len(per_company) * 3 // 5))
+    return [{"period": q, "value": round(median(by_q[q]), 1), "companies": len(by_q[q])}
+            for q in keys if len(by_q[q]) >= need][-8:]
+
+
 def quarter_label(end: str) -> str:
     y, m = int(end[:4]), int(end[5:7])
     return f"Q{(m - 1) // 3 + 1}'{str(y)[2:]}"
@@ -244,7 +265,9 @@ def _fetch(ent: dict) -> dict | None:
                      "maxDiffPct": max(diffs) if diffs else None, "url": fq.TWSE_MOPS,
                      "status": "matches" if diffs and max(diffs) <= 2 else "differs",
                      "checked": time.strftime("%Y-%m-%d")}
-    return {"series": series, "health": {**health, **src} if health else None, "src": src, "check": check}
+    inv = inventory_days(_row(bs, ("Inventory",)), _row(inc, ("Cost Of Revenue", "Reconciled Cost Of Revenue")))
+    return {"series": series, "health": {**health, **src} if health else None, "src": src, "check": check,
+            "inventoryDays": inv}
 
 
 def ttm_row(name: str, pts: list[dict]) -> dict | None:
@@ -267,7 +290,7 @@ def run(industry: str = "semiconductor") -> dict:
     prev_s = read_dataset(industry, "financialsTTM") or {}
     prev_h = read_dataset(industry, "financialHealth") or {}
     prev_c = read_dataset(industry, "financialCheck") or {}
-    series, health, checks = {}, {}, {}
+    series, health, checks, inv = {}, {}, {}, {}
     for e in entities.load(industry):
         if not e.get("ticker"):
             continue
@@ -289,6 +312,8 @@ def run(industry: str = "semiconductor") -> dict:
             health[e["id"]] = got["health"]
         if got["check"]:
             checks[e["id"]] = got["check"]
+        if got.get("inventoryDays"):
+            inv[e["id"]] = got["inventoryDays"]
     # TTM snapshot (Financials page) from the same filing-first quarters at live FX;
     # companies without four quarters keep their previous row.
     snap = {f.get("company"): f for f in (read_dataset(industry, "financials") or [])}
@@ -296,5 +321,9 @@ def run(industry: str = "semiconductor") -> dict:
         row = ttm_row(e["name"], series.get(e["id"]) or [])
         if row:
             snap[e["name"]] = row
-    return {"financialsTTM": series, "financialHealth": health, "financialCheck": checks,
+    days = industry_inventory(inv)
+    out_inv = {"inventoryDays": {"quarters": days, "byCompany": inv,
+                                 "source": "Yahoo Finance quarterly balance sheet and income statement",
+                                 "method": "median of inventory / quarterly cost of sales x 91"}} if days else {}
+    return {**out_inv, "financialsTTM": series, "financialHealth": health, "financialCheck": checks,
             "financials": [snap[e["name"]] for e in entities.load(industry) if e["name"] in snap]}

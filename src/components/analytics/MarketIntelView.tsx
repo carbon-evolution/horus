@@ -22,7 +22,7 @@ export function MarketIntelView({ marketIntel: m }: { marketIntel: MarketIntel }
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Market Intelligence" subtitle={`${INDUSTRY_LABEL[industry]} · live equity snapshot, inventories, lead times and capacity utilization`} />
+      <PageHeader title="Market Intelligence" subtitle={`${INDUSTRY_LABEL[industry]} · live equity snapshot and days of inventory from quarterly statements`} />
 
       {snap && (
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
@@ -100,7 +100,8 @@ export function MarketIntelView({ marketIntel: m }: { marketIntel: MarketIntel }
       )}
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-        <Panel title="Days of Inventory (industry avg)">
+        <Panel title="Days of Inventory (industry median)">
+          {m.inventoryRatio.length ? (<>
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={m.inventoryRatio} margin={{ top: 6, right: 10, bottom: 0, left: -16 }}>
               <XAxis dataKey="period" tick={{ fill: "#8695ab", fontSize: 10 }} />
@@ -109,9 +110,14 @@ export function MarketIntelView({ marketIntel: m }: { marketIntel: MarketIntel }
               <Line type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={2} dot={{ r: 2.5 }} />
             </LineChart>
           </ResponsiveContainer>
+          <p className="mt-1 text-[10px] text-[var(--text-faint)]">
+            {m.inventoryMethod ?? "Inventory / quarterly cost of sales × 91"} · {m.inventorySource ?? "quarterly statements"} · quarters with ≥3 companies
+          </p>
+          </>) : <p className="text-sm text-[var(--text-faint)]">No data: too few companies report inventory and cost of sales.</p>}
         </Panel>
 
         <Panel title="Delivery Lead Times">
+          {!m.leadTimes.length && <p className="text-sm text-[var(--text-faint)]">No data: no free, citable source for component lead times.</p>}
           <ul className="space-y-2.5">
             {m.leadTimes.map((l) => (
               <li key={l.component} className="flex items-center justify-between text-sm">
@@ -125,10 +131,11 @@ export function MarketIntelView({ marketIntel: m }: { marketIntel: MarketIntel }
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-[10px] text-[var(--text-faint)]">Delta vs prior quarter (weeks).</p>
+          {m.leadTimes.length > 0 && <p className="mt-3 text-[10px] text-[var(--text-faint)]">Delta vs prior quarter (weeks).</p>}
         </Panel>
 
         <Panel title="Capacity Utilization">
+          {!m.utilization.length && <p className="text-sm text-[var(--text-faint)]">No data: no free, citable source for plant utilisation.</p>}
           <div className="space-y-3">
             {m.utilization.map((u) => (
               <div key={u.segment}>
@@ -142,7 +149,7 @@ export function MarketIntelView({ marketIntel: m }: { marketIntel: MarketIntel }
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[10px] text-[var(--text-faint)]">≥95% signals allocation risk; ≤70% signals oversupply.</p>
+          {m.utilization.length > 0 && <p className="mt-3 text-[10px] text-[var(--text-faint)]">≥95% signals allocation risk; ≤70% signals oversupply.</p>}
         </Panel>
       </div>
     </div>

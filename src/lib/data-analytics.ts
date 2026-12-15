@@ -5,61 +5,19 @@ import type { Industry, MarketIntel, SourceInfo, AlertItem } from "@/lib/types";
 
 const MARKET: Record<Industry, MarketIntel> = {
   semiconductor: {
-    inventoryRatio: [
-      { period: "Q3'23", value: 96 }, { period: "Q4'23", value: 88 }, { period: "Q1'24", value: 81 },
-      { period: "Q2'24", value: 76 }, { period: "Q3'24", value: 72 }, { period: "Q4'24", value: 69 },
-    ],
-    leadTimes: [
-      { component: "Advanced Logic (≤5nm)", weeks: 26, delta: 2 },
-      { component: "HBM Memory", weeks: 40, delta: 8 },
-      { component: "Mature Nodes (≥28nm)", weeks: 12, delta: -3 },
-      { component: "EUV Systems", weeks: 78, delta: 0 },
-      { component: "Substrates (ABF)", weeks: 18, delta: -2 },
-    ],
-    utilization: [
-      { segment: "Leading-edge foundry", pct: 98 },
-      { segment: "Mature-node foundry", pct: 79 },
-      { segment: "Memory fabs", pct: 91 },
-      { segment: "OSAT / packaging", pct: 87 },
-    ],
+    inventoryRatio: [],
+    leadTimes: [],
+    utilization: [],
   },
   ai: {
-    inventoryRatio: [
-      { period: "Q3'23", value: 12 }, { period: "Q4'23", value: 10 }, { period: "Q1'24", value: 9 },
-      { period: "Q2'24", value: 8 }, { period: "Q3'24", value: 8 }, { period: "Q4'24", value: 7 },
-    ],
-    leadTimes: [
-      { component: "H100/B200-class GPUs", weeks: 36, delta: -6 },
-      { component: "HBM3e", weeks: 44, delta: 10 },
-      { component: "CoWoS capacity", weeks: 52, delta: 4 },
-      { component: "800G optics", weeks: 22, delta: -4 },
-      { component: "Grid interconnect", weeks: 156, delta: 20 },
-    ],
-    utilization: [
-      { segment: "Hyperscale AI clusters", pct: 96 },
-      { segment: "GPU cloud (neocloud)", pct: 88 },
-      { segment: "CoWoS packaging", pct: 99 },
-      { segment: "HBM production", pct: 97 },
-    ],
+    inventoryRatio: [],
+    leadTimes: [],
+    utilization: [],
   },
   battery: {
-    inventoryRatio: [
-      { period: "Q3'23", value: 58 }, { period: "Q4'23", value: 66 }, { period: "Q1'24", value: 74 },
-      { period: "Q2'24", value: 71 }, { period: "Q3'24", value: 65 }, { period: "Q4'24", value: 61 },
-    ],
-    leadTimes: [
-      { component: "LFP Cells", weeks: 8, delta: -4 },
-      { component: "High-Ni NMC Cells", weeks: 14, delta: -2 },
-      { component: "Battery-grade lithium", weeks: 10, delta: -6 },
-      { component: "Anode graphite (ex-China)", weeks: 30, delta: 6 },
-      { component: "Cathode (CAM)", weeks: 16, delta: -1 },
-    ],
-    utilization: [
-      { segment: "China gigafactories", pct: 62 },
-      { segment: "Korea cell plants", pct: 74 },
-      { segment: "US gigafactories", pct: 58 },
-      { segment: "EU gigafactories", pct: 51 },
-    ],
+    inventoryRatio: [],
+    leadTimes: [],
+    utilization: [],
   },
 };
 

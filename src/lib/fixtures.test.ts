@@ -93,7 +93,7 @@ for (const i of INDUSTRIES) {
     for (const l of graph.links) assert.ok(nodeIds.has(l.source) && nodeIds.has(l.target) && l.value > 0);
 
     for (const p of F.getPatents(i)) {
-      assert.ok(p.total >= 0 && p.pending <= p.total, p.company);
+      assert.ok(p.total >= 0 && (p.pending == null || p.pending <= p.total), p.company);
     }
     assert.ok(F.getKpis(i).length > 0);
     assert.ok(F.getNews(i).every((n) => RISK.includes(n.impact)));
