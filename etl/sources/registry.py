@@ -21,6 +21,7 @@ SOURCES = [
     ("World Bank WITS (TRAINS)", "Applied MFN import tariffs on trade routes", 24 * 30, ["shipments", "materialLanes"], None, "feed"),
     ("US Census Bureau (foreign trade)", "Monthly US goods trade with each key country", 24 * 7, ["usTrade"], None, "feed"),
     ("WTO Quantitative Restrictions", "Export restrictions notified by each material's top producers", 24 * 7, ["materials"], "WTO_API_KEY", "feed"),
+    ("WTO ePing", "Product regulations notified by WTO members", 24, ["regNotices"], "WTO_API_KEY", "feed"),
     ("GDELT DOC", "Global news by company", 24, ["news", "companyNews"], None, "feed"),
     ("GDELT Cloud", "Supplier / customer links stated in SEC filings", 24 * 7, ["filingRelationships"], "GDELT_CLOUD_API_KEY", "feed"),
     ("Hacker News (Algolia)", "Tech-press news for private AI companies", 24, ["companyNews"], None, "feed"),

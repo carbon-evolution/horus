@@ -385,6 +385,12 @@ export interface Policy {
   targets: string[];
   summary: string;
 }
+// Product-regulation notices filed with the WTO (etl/sources/wto_eping.py, #106).
+export interface RegNotice {
+  id: string; symbol: string; member: string; area: string; type: string; date: string | null;
+  commentDeadline: string | null; entryIntoForce: string | null; title: string; summary: string;
+  products: string; hsCodes: string[]; matched: string; url: string | null;
+}
 export interface EsgProfile {
   company: string;
   scope1: number; // MtCO2e
