@@ -12,14 +12,14 @@ companies:
   - { id: palantir,    name: Palantir,     ticker: PLTR,  cik: "0001321655", qid: Q2047336, deep: true, partners: true }  # deep-dive (#80)
   - { id: anthropic,   name: Anthropic,    ticker: null,  cik: null,         qid: Q116758847 }
   - { id: databricks,  name: Databricks,   ticker: null,  cik: null,         qid: Q18350420 }
-  - { id: xai,         name: xAI,          ticker: null,  cik: null,         qid: Q120599684 }
-  - { id: perplexity,  name: Perplexity,   ticker: null,  cik: null,         qid: Q124333951 }
-  - { id: scaleai,     name: Scale AI,     ticker: null,  cik: null,         qid: Q112629176 }
+  - { id: xai,         name: xAI,          ticker: null,  cik: null,         qid: Q120599684, aliases: [Grok] }
+  - { id: perplexity,  name: Perplexity,   ticker: null,  cik: null,         qid: Q124333951, newsQuery: 'Perplexity ("AI" OR search OR startup)', newsContext: "\\bAI\\b|model|startup|chatbot|LLM|funding|raises|valuation|agent|search|browser|Comet" }
+  - { id: scaleai,     name: Scale AI,     ticker: null,  cik: null,         qid: Q112629176, newsExclude: "\\bto scale AI\\b|scale AI (factor|infra|workload|data cent|compute|cluster|model|adoption)" }
   - { id: midjourney,  name: Midjourney,   ticker: null,  cik: null,         qid: Q113070628 }
   - { id: cerebras,    name: Cerebras,     ticker: null,  cik: null,         qid: Q66604886 }
-  - { id: mistral,     name: Mistral AI,   ticker: null,  cik: null,         qid: Q119718658 }
-  - { id: cohere,      name: Cohere,       ticker: null,  cik: null,         qid: Q110363143 }
-  - { id: abridge,     name: Abridge,      ticker: null,  cik: null,         qid: null }
+  - { id: mistral,     name: Mistral AI,   ticker: null,  cik: null,         qid: Q119718658, aliases: [Mistral], newsQuery: 'Mistral ("AI" OR model OR startup)', newsContext: "\\bAI\\b|model|startup|chatbot|LLM|funding|raises|valuation|agent|Le Chat|French|Europe" }
+  - { id: cohere,      name: Cohere,       ticker: null,  cik: null,         qid: Q110363143, newsQuery: 'Cohere ("AI" OR model OR startup OR enterprise)', newsContext: "\\bAI\\b|model|startup|chatbot|LLM|funding|raises|valuation|agent|enterprise|Canad" }
+  - { id: abridge,     name: Abridge,      ticker: null,  cik: null,         qid: null, newsQuery: 'Abridge (health OR clinical OR medical OR "AI")', newsContext: "\\bAI\\b|health|clinic|medical|doctor|physician|hospital|scribe|startup|raises|funding" }
   - { id: huggingface, name: Hugging Face, ticker: null,  cik: null,         qid: Q108943604 }
-  - { id: runway,      name: Runway,       ticker: null,  cik: null,         qid: null }
+  - { id: runway,      name: Runway,       ticker: null,  cik: null,         qid: null, newsQuery: 'Runway ("AI" OR "video model" OR "Gen-4" OR startup)', newsContext: "\\bAI\\b|model|startup|chatbot|LLM|funding|raises|valuation|agent|video|film|Gen-" }
   - { id: deepseek,    name: DeepSeek,     ticker: null,  cik: null,         qid: Q131577453 }

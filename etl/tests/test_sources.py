@@ -854,7 +854,7 @@ def test_company_news_run_merges_dedupes_and_keeps_previous_on_failure(monkeypat
         if e["id"] == "acme":
             raise RuntimeError("boom")
         return [(2.0, dict(a)), (0.5, dict(c))]
-    out = cn.run("ai", yahoo=yahoo, deep=lambda e: [(1.0, dict(b))], pause_s=0,
+    out = cn.run("ai", yahoo=yahoo, deep=lambda e: [(1.0, dict(b))], doc=lambda e: [], hn=lambda e: [], china=lambda e: [], pause_s=0,
                  previous={"acme": [{"headline": "old"}]})["companyNews"]
     assert [n["headline"] for n in out["palantir"]] == ["Palantir up", "Palantir deal"]   # deduped, newest first
     assert [n["id"] for n in out["palantir"]] == ["c1", "c2"]
@@ -1047,3 +1047,104 @@ def test_own_legal_name_and_longer_names_are_not_counterparties():
     d = DL.news_deals(sdi, [{"headline": "Samsung SDI to sell part of its stake in Samsung Display",
                               "date": "2026-08-24T00:00:00Z"}], ["Samsung"], "2026-01-01")
     assert d and d[0]["counterparty"] is None
+
+
+from sources import company_news as CN
+
+
+def test_doc_query_and_filter_for_private_companies():
+    runway = {"id": "runway", "name": "Runway", "newsQuery": 'Runway ("AI" OR startup)',
+              "newsContext": r"\bAI\b|video|model|startup"}
+    assert CN.doc_query(runway) == 'Runway ("AI" OR startup) sourcelang:english'
+    assert CN.doc_query({"id": "o", "name": "Scale AI", "aliases": ["ScaleAI"]}) == '("Scale AI" OR ScaleAI) sourcelang:english'
+    assert CN.doc_query({"id": "o", "name": "Anthropic"}) == "Anthropic sourcelang:english"
+    assert CN.doc_keep(runway, "Runway launches new AI video model")
+    assert not CN.doc_keep(runway, "Lily Collins walks the runway in Paris")       # no context word
+    assert not CN.doc_keep(runway, "Startup news roundup")                        # company not named
+    arts = {"articles": [
+        {"title": "Runway raises $300M for AI video", "seendate": "20261201T100000Z", "domain": "x.com", "url": "u1"},
+        {"title": "Fashion week runway looks", "seendate": "20261201T100000Z", "domain": "y.com", "url": "u2"}]}
+    got = CN.doc_items(runway, fetch=lambda p: arts)
+    assert [n["headline"] for _, n in got] == ["Runway raises $300M for AI video"] and got[0][1]["company"] == "Runway"
+
+
+def test_doc_tops_up_private_and_thin_feeds_only():
+    ents = [{"id": "p", "name": "PrivCo"}, {"id": "l", "name": "ListCo", "ticker": "L"}]
+    calls = []
+    def doc(e):
+        calls.append(e["id"]); return [(1.0, {"headline": f"{e['name']} news", "company": e["name"]})]
+    many = [(float(i), {"headline": f"ListCo item {i}", "company": "ListCo"}) for i in range(6)]
+    import entities as _ent
+    orig = _ent.load
+    _ent.load = lambda ind: ents
+    try:
+        out = CN.run("x", yahoo=lambda e: many, deep=lambda e: [], doc=doc, hn=lambda e: [], china=lambda e: [], previous={}, pause_s=0)
+    finally:
+        _ent.load = orig
+    assert calls == ["p"] and out["companyNews"]["p"][0]["headline"] == "PrivCo news"
+
+
+from sources import china_filings as CF
+
+
+def test_china_announcements_are_labelled_and_routine_dropped():
+    assert CF.classify("关于参与投资厦门时代怡远创业投资基金合伙企业(有限合伙)的公告")[:2] == ("Investment in a fund", "Investment")
+    assert CF.classify("关于2026年度第八期绿色科技创新债券发行完成的公告")[1] == "Financing"
+    assert CF.classify("关于收购某公司51%股权的公告")[1] == "Acquisition"
+    assert CF.classify("須予披露交易 - 收購目標公司")[1] == "Acquisition"
+    assert CF.classify("关于终止收购某公司股权的公告")[1] == "Agreement terminated"
+    assert CF.classify("H股公告(翌日披露报表)") is None
+    assert CF.classify("2026年第二次临时股东会决议公告") is None
+    assert CF.classify("关于召开会议的通知") is None                      # not in the glossary
+    assert CF.listing({"ticker": "300750.SZ"}) == ("300750", "A", "SZSE")
+    assert CF.listing({"ticker": "3931.HK"}) == ("03931", "H", "HKEX")
+    assert CF.listing({"ticker": "1211.HK", "ashare": "002594"}) == ("002594", "A", "SZSE")
+    assert CF.listing({"ticker": "TSLA"}) is None
+    rows = [{"notice_date": "2026-12-02 00:00:00", "art_code": "AN1", "title": "宁德时代:关于全资子公司参与投资产业投资基金的公告"},
+            {"notice_date": "2026-12-01 00:00:00", "art_code": "AN4", "title": "宁德时代:关于回购公司A股股份的进展公告"},
+            {"notice_date": "2026-11-01 00:00:00", "art_code": "AN5", "title": "宁德时代:关于回购公司A股股份的进展公告（二）"},
+            {"notice_date": "2026-10-01 00:00:00", "art_code": "AN6", "title": "宁德时代:关于收购某公司51%股权的公告"},
+            {"notice_date": "2026-12-02 00:00:00", "art_code": "AN2", "title": "宁德时代:H股公告(翌日披露报表)"},
+            {"notice_date": "2025-01-01 00:00:00", "art_code": "AN3", "title": "宁德时代:关于收购股权的公告"}]
+    ent = {"id": "catl", "name": "CATL", "ticker": "300750.SZ"}
+    d = CF.deal_items(ent, "2026-01-01", rows)
+    assert [x["type"] for x in d] == ["Acquisition"] and d[0]["url"].endswith("/300750/AN6.html")   # fund: news only
+    n = CF.news_items(ent, "2026-01-01", rows)
+    assert len(n) == 3 and n[0][1]["headline"].startswith("CATL SZSE filing · Investment in a fund: ")
+
+
+def test_hacker_news_keeps_titles_naming_the_company():
+    hits = {"hits": [{"title": "Anthropic releases a new model", "created_at_i": 1765000000, "url": "https://www.example.com/a", "objectID": "1"},
+                     {"title": "Show HN: my weekend project", "created_at_i": 1765000000, "url": None, "objectID": "2"}]}
+    got = CN.hn_items({"id": "anthropic", "name": "Anthropic"}, fetch=lambda p: hits)
+    assert [x[1]["headline"] for x in got] == ["Anthropic releases a new model"]
+    assert got[0][1]["provider"] == "example.com via Hacker News"
+
+
+def test_ambiguous_names_need_exact_case_and_no_exclusions():
+    runway = {"id": "runway", "name": "Runway", "newsContext": r"video|AI"}
+    assert not CN.doc_keep(runway, "Victoria Secret Video Generator – Turn a photo into a runway video")
+    assert CN.doc_keep(runway, "Runway launches a new video model")
+    scale = {"id": "scaleai", "name": "Scale AI", "newsExclude": r"\bto scale AI\b|scale AI (factor|infra)"}
+    assert not CN.doc_keep(scale, "Nvidia, Cisco Introduce New Pluggable Optics Form Factor to Scale AI Factories")
+    assert CN.doc_keep(scale, "Scale AI wins Pentagon data contract")
+
+
+def test_china_glossary_edge_cases():
+    assert CF.classify("关于公司终止发行H股股票并在香港联合交易所有限公司主板上市的公告") is None or \
+        CF.classify("关于公司终止发行H股股票并在香港联合交易所有限公司主板上市的公告")[1] != "Agreement terminated"
+    assert CF.classify("中金公司关于某公司股东向特定机构投资者询价转让股份的核查报告") is None
+    assert CF.classify("关于新签订募集资金三方监管协议的公告") is None
+    assert CF.classify("关于亿纬动力与Fluence签署供货框架协议的公告")[1] == "Supply Agreement"
+    assert CF.classify("关于拟与启东市政府签订投资合作协议书的公告")[1] == "Investment"
+    assert CF.classify("关于子公司收到其合资公司归还财务资助部分款项的进展公告")[1] is None
+    assert CF.classify("修订2024至2026年度工程建设框架协议项下之年度上限")[1] is None
+    assert CF.classify("关于5%以上股东协议转让部分公司股份暨权益变动的进展公告")[1] is None
+
+    assert CF.classify("关连交易有关收购武汉公司8.3155%股权的公告")[1] == "Acquisition"
+
+
+def test_ex_employer_is_not_a_party():
+    alpha = {"id": "alphabet", "name": "Alphabet", "aliases": ["Google"]}
+    item = {"headline": "SpaceX Faces Fresh Competition as Ex-Google CEO Eric Schmidt Lands Massive Deal", "date": "2026-12-15T00:00:00Z"}
+    assert DL.news_deals(alpha, [item], [], "2026-01-01") == []
