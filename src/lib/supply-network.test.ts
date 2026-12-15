@@ -58,3 +58,17 @@ test("supply graph merges filing links without duplicating curated pairs", () =>
   const group = Object.fromEntries(g.nodes.map((n) => [n.name, n.group]));
   assert.deepEqual(group, { TSMC: "company", NVIDIA: "company", Micron: "company", HP: "customer" });
 });
+
+test("partner rows stay off the directional supply graph", () => {
+  const g = buildSupplyGraph([], [{ ...fil("Lear", "counterpart"), side: "partner", kind: "partner" }, fil("Micron", "company")], ["NVIDIA"], num);
+  assert.deepEqual(g.links.map((l) => `${l.source}->${l.target}`), ["Micron->NVIDIA"]);
+});
+
+import { docShort } from "./supply-network";
+
+test("short filing labels", () => {
+  assert.equal(docShort("10-K Item 1 (Business)"), "10-K");
+  assert.equal(docShort("Form 8-K"), "8-K");
+  assert.equal(docShort("S-1/F-1 Risk Factors"), "S-1/F-1");
+  assert.equal(docShort(null), "filing");
+});

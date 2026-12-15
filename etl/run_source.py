@@ -3,12 +3,12 @@ Usage: run_source.py <name> [industry]   (industry defaults to semiconductor).""
 import sys
 import real_loader
 import warm
-from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, sec,
+from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
                      sec_facts, opendart, nvd, fedreg, holdings, news_enrich, cyber,
                      risks, scores, supplier_intel, materials_intel, facility_intel, summary, derive)
 
 SOURCES = {m.__name__.rsplit(".", 1)[-1]: m
-           for m in (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, sec,
+           for m in (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
                      sec_facts, opendart, nvd, fedreg, holdings, news_enrich, cyber,
                      risks, scores, supplier_intel, materials_intel, facility_intel, summary, derive)}
 

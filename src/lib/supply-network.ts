@@ -89,6 +89,7 @@ export function buildSupplyGraph(
     return { source: e.supplier, target: e.buyer, value: v, material: e.material, spend: e.spend, tier: e.tier, risk: e.risk, origin: "curated" };
   });
   for (const f of filings) {
+    if (f.side === "partner") continue; // partnerships state no supply direction (#80)
     const { supplier, buyer } = filingPair(f);
     const k = pairKey(supplier, buyer);
     if (seen.has(k)) continue;
@@ -106,4 +107,10 @@ export function buildSupplyGraph(
     n.group === "supplier" && !supplies ? { ...n, group: "customer" } : n,
   );
   return { nodes, links };
+}
+
+/** Short filing name for labels: "10-K Item 1 (Business)" → "10-K", "Form 8-K" → "8-K". */
+export function docShort(document: string | null | undefined): string {
+  const d = String(document ?? "").replace(/^Form\s+/i, "");
+  return d.split(" ")[0] || "filing";
 }

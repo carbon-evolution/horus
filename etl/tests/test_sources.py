@@ -744,3 +744,67 @@ def test_relationship_aliases_map_and_fetch(cloud_env):
     assert gr._is_cached(alpha)                                                      # both cached
     out = gr.normalize(rows + [_rel("Google LLC", "supplier", "out")], alpha, known)
     assert [(i["side"], i["counterpart"]) for i in out] == [("upstream", "Skyworks Solutions")]  # self dropped
+
+
+def test_relationship_partners_kept_without_direction(cloud_env):
+    pltr = {"id": "palantir", "name": "Palantir", "partners": True}
+    assert [k for _, k, _ in gr._queries(pltr)] == ["customer,supplier", "partner,counterparty,material_event"]
+    assert [k for _, k, _ in gr._queries({"id": "x", "name": "X"})] == ["customer,supplier"]   # opt-in only
+    rows = [_rel("LEAR CORP", "partner", "in"),
+            {**_rel("Nebius Group N.V.", "material_event", "in", doc="Form 8-K"), "event_type": "material_agreement"},
+            _rel("U.S. federal government", "customer", "out")]
+    out = {i["counterpart"]: i for i in gr.normalize(rows, pltr, REL_ENTS)}
+    assert out["Lear"]["side"] == "partner" and out["Lear"]["kind"] == "partner"
+    assert out["Nebius"]["side"] == "partner" and out["Nebius"]["event"] == "material agreement"
+    assert out["U.S. federal government"]["side"] == "downstream" and out["U.S. federal government"]["kind"] is None
+
+
+# ── Per-company news (#80) ────────────────────────────────────────────
+import sources.company_news as cn
+
+PLTR = {"id": "palantir", "name": "Palantir", "ticker": "PLTR", "deep": True}
+
+
+def test_company_news_yahoo_keeps_only_headlines_naming_the_company():
+    feed = [_yitem_new("Palantir wins Army contract", "2025-12-15T10:00:00Z"),
+            _yitem_new("Dow futures slip", "2025-12-15T09:00:00Z")]
+    feed[0]["content"]["canonicalUrl"] = {"url": "https://finance.yahoo.com/x"}
+    out = cn.yahoo_items(PLTR, fetch=lambda t: feed)
+    assert [n["headline"] for _, n in out] == ["Palantir wins Army contract"]
+    assert out[0][1]["url"] == "https://finance.yahoo.com/x"
+
+
+def test_company_news_deep_search_filters_and_budgets(cloud_env):
+    stories = [_story("Palantir expands NATO deal", "2025-12-14"),
+               _story("Defense AI spending rises", "2025-12-13", refs=["Palantir Technologies"]),
+               _story("Unrelated chip story", "2025-12-12")]
+    calls = []
+
+    def http(params, key, url=None):
+        calls.append(params)
+        return _Resp(body={"data": stories}, cost=4)
+    out = cn.deep_items(PLTR, http_get=http)
+    assert [n["headline"] for _, n in out] == ["Palantir expands NATO deal", "Defense AI spending rises"]
+    assert calls[0]["search"] == "Palantir" and calls[0]["days"] == 30
+    cn.deep_items(PLTR, http_get=http)
+    assert len(calls) == 1                                                     # cached
+    assert cn.gdelt_cloud.read_ledger()["used"] == 4
+
+
+def test_company_news_run_merges_dedupes_and_keeps_previous_on_failure(monkeypatch):
+    other = {"id": "acme", "name": "Acme", "ticker": "ACME"}
+    monkeypatch.setattr(cn.entities, "load", lambda industry: [PLTR, other])
+    a = {"id": "x", "company": "Palantir", "headline": "Palantir up", "date": "2025-12-15T10:00:00Z"}
+    b = {"id": "y", "company": "Palantir", "headline": "Palantir up", "date": "2025-12-14T10:00:00Z"}
+    c = {"id": "z", "company": "Palantir", "headline": "Palantir deal", "date": "2025-12-13T10:00:00Z"}
+
+    def yahoo(e):
+        if e["id"] == "acme":
+            raise RuntimeError("boom")
+        return [(2.0, dict(a)), (0.5, dict(c))]
+    out = cn.run("ai", yahoo=yahoo, deep=lambda e: [(1.0, dict(b))], pause_s=0,
+                 previous={"acme": [{"headline": "old"}]})["companyNews"]
+    assert [n["headline"] for n in out["palantir"]] == ["Palantir up", "Palantir deal"]   # deduped, newest first
+    assert [n["id"] for n in out["palantir"]] == ["c1", "c2"]
+    assert "category" in out["palantir"][0]                                              # scored
+    assert out["acme"] == [{"headline": "old"}]                                           # failure keeps previous

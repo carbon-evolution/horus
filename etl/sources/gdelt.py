@@ -37,6 +37,7 @@ def normalize_article(art: dict, company: str, idx: int, now_epoch: float | None
         # ISO date so the UI can derive the relative time live (ago goes stale)
         "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(_epoch(art["seendate"]))),
         "provider": art.get("domain") or "GDELT",
+        "url": art.get("url"),
     }
 
 
@@ -77,7 +78,17 @@ def normalize_yahoo_item(item: dict, company: str, idx: int, now_epoch: float | 
         "ago": ago(epoch, now_epoch),
         "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch)),
         "provider": provider or "Yahoo Finance",
+        "url": _yahoo_url(c),
     }
+
+
+def _yahoo_url(c: dict) -> str | None:
+    """Article link from either yfinance feed shape."""
+    for k in ("canonicalUrl", "clickThroughUrl"):
+        v = c.get(k)
+        if isinstance(v, dict) and v.get("url"):
+            return v["url"]
+    return c.get("link")
 
 
 def _names(name: str, headline_lower: str) -> bool:

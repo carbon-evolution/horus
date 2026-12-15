@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useIndustry, useDirectory } from "@/lib/industry-context";
 import { resolveCompany } from "@/lib/company-directory";
 import { safeHref } from "@/lib/safe-href";
+import { docShort } from "@/lib/supply-network";
 import { INDUSTRY_LABEL, type GraphData, type GraphNode } from "@/lib/types";
 import { useFocus } from "@/lib/focus";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -214,10 +215,10 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
                         {" · SEC: "}
                         {filingHref ? (
                           <a href={filingHref} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted" title={`${l.statedBy}'s ${l.document}`}>
-                            {l.statedBy}&apos;s {String(l.document).split(" ")[0]}
+                            {l.statedBy}&apos;s {docShort(l.document)}
                           </a>
                         ) : (
-                          <>{l.statedBy}&apos;s {String(l.document).split(" ")[0]}</>
+                          <>{l.statedBy}&apos;s {docShort(l.document)}</>
                         )}
                       </span>
                     )}

@@ -189,6 +189,7 @@ def normalize_story(story: dict, ents: list[dict], now_epoch: float | None = Non
         "ago": ago(epoch, now_epoch),
         "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch)),
         "provider": f"GDELT Cloud · {arts[0]['domain']}" if arts and arts[0].get("domain") else "GDELT Cloud",
+        "url": arts[0].get("url") if arts else None,
     }
 
 

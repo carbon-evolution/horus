@@ -10,7 +10,9 @@ Direction, relative to the tracked company E and a counterpart X:
   customer, in   X's filing names E as its customer    -> X is upstream
   customer, out  E's filing names X as a customer      -> X is downstream
   supplier, in   X's filing names E as its supplier    -> X is downstream
-Partners, 8-K counterparties and material events are left out.
+Partners, 8-K counterparties and material events are fetched only for
+companies with `partners: true` in their seed (#80) and kept as side
+"partner": a partnership states no supply direction, so none is invented.
 
 Budget: one call per company (suppliers + customers only, first 50 rows, ~2 QU) through the shared
 GDELT Cloud ledger (#72), cached 30 days per company (filings change
@@ -46,18 +48,30 @@ ALIASES = {
     "contemporary amperex": "CATL",
 }
 _SUFFIX = re.compile(r"[\s,]+(inc\.?|corp\.?|corporation|co\.?,? ltd\.?|co\.?|ltd\.?|limited|plc|n\.v\.|"
-                     r"s\.a\.|l\.?p\.?|ag|se|holdings?|group|/[a-z]{2}/)$", re.I)
+                     r"s\.a\.|l\.?p\.?|ag|se|holdings?|group|/[a-z]{2}/?)$", re.I)
+# Short words kept upper-case when tidying an all-caps filing name.
+ACRONYMS = {"HP", "USA", "US", "IBM", "ADT", "AMD", "NXP", "AI", "LG", "SK", "TE", "UK", "EV", "AT&T", "GE", "SAP", "PBC"}
 
 
 def _cache_name(company_id: str, alias: str | None = None) -> str:
     return f"gdelt_rel_{company_id}" + (f"_{re.sub(r'[^a-z0-9]+', '_', alias.lower()).strip('_')}" if alias else "")
 
 
-def _queries(company: dict) -> list[tuple[str, str]]:
-    """(name to query, cache name) for the company and each seed alias: filings may
-    name an operating company instead of the parent (#78: Alphabet -> Google LLC)."""
-    return [(company["name"], _cache_name(company["id"]))] + \
-        [(a, _cache_name(company["id"], a)) for a in company.get("aliases") or []]
+SUPPLY_KINDS = "customer,supplier"
+PARTNER_KINDS = "partner,counterparty,material_event"
+EVENT_LABEL = {"material_agreement": "material agreement", "acquisition": "acquisition",
+               "merger": "merger", "investment": "investment"}
+
+
+def _queries(company: dict) -> list[tuple[str, str, str]]:
+    """(name to query, relationship kinds, cache name) for the company and each seed
+    alias (filings may name an operating company instead of the parent, #78), plus
+    partners/8-K counterparties for `partners: true` companies (#80)."""
+    q = [(company["name"], SUPPLY_KINDS, _cache_name(company["id"]))] + \
+        [(a, SUPPLY_KINDS, _cache_name(company["id"], a)) for a in company.get("aliases") or []]
+    if company.get("partners"):
+        q.append((company["name"], PARTNER_KINDS, _cache_name(company["id"], "partners")))
+    return q
 
 
 def _words(name: str, text: str) -> bool:
@@ -76,11 +90,14 @@ def display_name(raw: str, ents: list[dict]) -> str:
     hits = [(len(n), e["name"]) for e in ents for n in [e["name"], *(e.get("aliases") or [])] if _words(n, low)]
     if hits:
         return max(hits)[1]
-    name = raw.strip()
+    name = re.sub(r"\s*/[A-Za-z]{2}/?$", "", raw.strip())   # state suffix: "Inc./DE", "INC /DE/"
     for _ in range(3):
         name = _SUFFIX.sub("", name).strip(" ,.")
-    if name.isupper() and len(name) > 4:
-        name = " ".join(w if len(w) <= 3 else w.capitalize() for w in name.split())
+    if name.isupper() and len(name) > 3:
+        name = " ".join(w if w in ACRONYMS or len(w) <= 2 or not w.isalpha() else w.capitalize() for w in name.split())
+    else:  # mixed case with a stray all-caps word ("Surf AIR Mobility")
+        name = " ".join(w.capitalize() if w.isupper() and w.isalpha() and len(w) > 2 and w not in ACRONYMS and any(c in "AEIOU" for c in w) else w
+                        for w in name.split())
     return name or raw.strip()
 
 
@@ -88,7 +105,11 @@ def normalize(rows: list[dict], company: dict, ents: list[dict]) -> list[dict]:
     """Relationship rows of one company -> deduplicated filingRelationships items."""
     out: dict[tuple[str, str], dict] = {}
     for r in rows:
-        side = DIRECTION.get(((r.get("relationship") or "").lower(), (r.get("direction") or "").lower()))
+        kind = (r.get("relationship") or "").lower()
+        if kind in ("partner", "counterparty", "material_event"):
+            side = "partner" if company.get("partners") else None   # opt-in only (#80)
+        else:
+            side = DIRECTION.get((kind, (r.get("direction") or "").lower()))
         if not side or not r.get("name") or float(r.get("confidence") or 0) < MIN_CONFIDENCE:
             continue
         name = display_name(r["name"], ents)
@@ -101,6 +122,8 @@ def normalize(rows: list[dict], company: dict, ents: list[dict]) -> list[dict]:
             "side": side,
             "statedBy": "company" if r["direction"] == "out" else "counterpart",
             "document": src.get("document") or "SEC filing",
+            "kind": kind if side == "partner" else None,
+            "event": EVENT_LABEL.get(r.get("event_type") or "", None) if side == "partner" else None,
             "url": src.get("url"),
             "lastSeen": r.get("last_seen_date"),
             "confidence": round(float(r.get("confidence") or 0), 2),
@@ -117,9 +140,9 @@ def fetch(company: dict, http_get=None) -> list[dict]:
     """Rows for the company's name and each alias, concatenated (normalize dedupes)."""
     kw = {"http_get": http_get} if http_get else {}
     rows: list[dict] = []
-    for query, cache in _queries(company):
+    for query, kinds, cache in _queries(company):
         body = gdelt_cloud.paid_get(URL.format(quote(query, safe="")),
-                                    {"limit": LIMIT, "relationship": "customer,supplier"},
+                                    {"limit": LIMIT, "relationship": kinds},
                                     cache, CACHE_DAYS * 24, -(-LIMIT // 25), **kw)
         data = body.get("data") or {}
         rel = data.get("relationships") if isinstance(data, dict) else None
@@ -129,7 +152,7 @@ def fetch(company: dict, http_get=None) -> list[dict]:
 
 def _is_cached(company: dict) -> bool:
     import time
-    for _, cache in _queries(company):
+    for _, _, cache in _queries(company):
         p = gdelt_cloud.CACHE_DIR / f"{cache}.json"
         if not (p.exists() and time.time() - p.stat().st_mtime < CACHE_DAYS * 86400):
             return False

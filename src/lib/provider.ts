@@ -27,6 +27,8 @@ export const getSankey = (i: Industry) => ds<SankeyData>(i, "sankey", { nodes: [
 export const getFinancialsSnapshot = (i: Industry) => ds<FinancialSeriesPoint[]>(i, "financials", []);
 export const getSupplierEdges = (i: Industry) => ds<SupplierEdge[]>(i, "supplierEdges", []);
 export const getFilingRelationships = (i: Industry) => ds<FilingRelationship[]>(i, "filingRelationships", []);
+export const getCompanyNews = async (i: Industry, id: string) =>
+  (await ds<Record<string, NewsItem[]>>(i, "companyNews", {}))[id] ?? [];
 export const getSupplierProfiles = (i: Industry) => ds<SupplierProfile[]>(i, "supplierProfiles", []);
 export const getMaterials = (i: Industry) => ds<RawMaterial[]>(i, "materials", []);
 export const getShipments = (i: Industry) => ds<TradeShipment[]>(i, "shipments", []);
