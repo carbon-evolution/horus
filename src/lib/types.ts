@@ -308,6 +308,12 @@ export interface ProducerShare {
   share: number; // % of global output
 }
 export interface MaterialRestriction { title: string; authority: string; }
+// Export measures notified to the WTO by the material's top producers (etl/sources/wto_qr.py, #104).
+export interface WtoQrMeasure {
+  country: string; id: number; inForce: string | null; description: string; legalBasis: string;
+  measure: string; lines: number; broad: boolean; url: string;
+}
+export interface WtoQr { hs6: string; checked: string[]; measures: WtoQrMeasure[]; source: string }
 export interface MaterialPricePoint { period: string; value: number; }
 export interface RawMaterial {
   id: string;
@@ -329,6 +335,7 @@ export interface RawMaterial {
   alternatives?: string[];
   environmentalConcern?: string;
   exportRestrictions?: MaterialRestriction[];
+  wtoQr?: WtoQr;
   priceHistory?: MaterialPricePoint[];   // only from a dated price source (none yet, #96)
   priceSource?: string;                  // "curated estimate, undated" unless a priced source is named
 }

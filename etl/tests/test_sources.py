@@ -1284,3 +1284,30 @@ def test_census_trade_parse_and_summary():
     s = C.summarize("China", p)
     assert s["lastFullYear"] == 2025 and s["yearTotals"]["balance"] == -24006.0   # 2026 is partial
     assert s["latestMonth"] == "2026-01" and s["url"].endswith("c5700.html") and len(s["months"]) == 13
+
+
+def test_wto_qr_export_measures_and_material():
+    from sources import wto_qr as W
+    qrs = [
+        {"id": 1, "in_force_from": "2014-10-01", "general_description": "Dual use goods", "national_legal_bases": "Law X",
+         "measures": [{"flow": "export", "description": {"en": "Non-automatic licensing"}}],
+         "products": [{"product_code": f"{i:06d}"} for i in range(80)] + [{"product_code": "811292"}]},
+        {"id": 2, "in_force_from": "2020-01-01", "general_description": "Gallium export ban", "national_legal_bases": None,
+         "measures": [{"flow": "export", "description": {"en": "Prohibition"}}], "products": [{"product_code": "8112"}]},
+        {"id": 3, "in_force_from": "2019-01-01", "general_description": "Import ban",
+         "measures": [{"flow": "import", "description": {"en": "Prohibition"}}], "products": [{"product_code": "811292"}]},
+        {"id": 4, "in_force_from": "2019-01-01", "general_description": "Other goods",
+         "measures": [{"flow": "export", "description": "Prohibition"}], "products": [{"product_code": "280461"}]},
+    ]
+    m = W.export_measures(qrs, "811292")
+    assert [x["id"] for x in m] == [2, 1]                       # specific before broad; import + unrelated dropped
+    assert m[0]["broad"] is False and m[1]["broad"] is True and m[1]["lines"] == 81
+    assert m[0]["url"] == "https://qr.wto.org/en/qrs/2" and m[0]["measure"] == "Prohibition"
+    mat = {"name": "Gallium", "topProducers": [{"country": "China"}, {"country": "Germany"}, {"country": "Atlantis"}]}
+    calls = []
+    q = W.for_material(mat, lookup=lambda code, hs: calls.append(code) or (qrs if code == "C156" else []))
+    assert calls == ["C156", "C899"] and q["checked"] == ["China", "Germany"]
+    assert {x["country"] for x in q["measures"]} == {"China"}
+    q = W.for_material({"name": "Gallium", "topProducers": [{"country": "Germany"}]}, lookup=lambda c, h: qrs)
+    assert q["measures"][0]["country"] == "EU (for Germany)"
+    assert W.for_material({"name": "CoWoS Packaging", "topProducers": [{"country": "Taiwan"}]}) is None
