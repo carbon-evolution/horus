@@ -41,7 +41,10 @@ KNOWN_RESTRICTIONS = {
     "tungsten": [{"title": "China tungsten & related export controls", "authority": "MOFCOM"}],
     "neon gas": [{"title": "Ukraine neon supply disruption (semiconductor-grade)", "authority": "Market"}],
 }
-RISK_ADD = {"high": 16, "medium": 8, "low": 0}
+RISK_METHOD = ("Supply risk = mean of sourcing concentration (top-3 producer share) and producer risk "
+               "(World Bank WGI political instability inside the producing countries, weighted by their share). "
+               "High >= 65, medium >= 45; one band higher when the material is under a documented export "
+               "control, which the WGI index does not measure.")
 
 
 def _clamp(v, lo=5, hi=99):
@@ -63,31 +66,56 @@ def _restrictions(name: str, policies: list[dict]) -> list[dict]:
     return hits[:3]
 
 
-def enrich_material(m: dict, policies: list[dict]) -> dict:
+def producer_risk(producers: list[dict], political: dict) -> dict | None:
+    """Share-weighted WGI political instability of the producing countries (pure).
+    Only producers with a score count; coverage says how much supply that is."""
+    scored = [(p["share"], political.get(p.get("country"))) for p in producers or [] if p.get("share")]
+    have = [(s, v) for s, v in scored if v is not None]
+    if not have:
+        return None
+    w = sum(s for s, _ in have)
+    return {"score": round(sum(s * v for s, v in have) / w), "coveredShare": w,
+            "source": "World Bank WGI political stability (inverted), weighted by producer share"}
+
+
+def supply_risk(conc: float | None, prisk: dict | None, restricted: bool = False) -> tuple[int | None, str | None]:
+    """(score, band) from concentration and producer risk; None without both (pure).
+    An export control raises the band one step: WGI instability does not see it."""
+    if conc is None or not prisk:
+        return None, None
+    score = round((conc + prisk["score"]) / 2)
+    band = "high" if score >= 65 else "medium" if score >= 45 else "low"
+    if restricted:
+        band = {"low": "medium", "medium": "high", "high": "high"}[band]
+    return score, band
+
+
+def enrich_material(m: dict, policies: list[dict], political: dict | None = None) -> dict:
     name = m.get("name", "")
     ref = MATERIAL_REF.get(name.lower(), ("—", "n/a", [], "—"))
     production, recyclability, alternatives, environmental = ref
-    conc = m.get("concentration", 50)
-    risk = m.get("supplyRisk", "medium")
-    strategic = _clamp(conc * 0.7 + RISK_ADD.get(risk, 8) + 10)
+    conc = m.get("concentration")
     top_share = m["topProducers"][0]["share"] if m.get("topProducers") else conc
-    if risk == "high":
-        shortage = "acute" if conc >= 80 else "tight"
-    elif risk == "medium":
-        shortage = "tight"
-    else:
-        shortage = "balanced"
+    prisk = producer_risk(m.get("topProducers") or [], political or {})
+    restrictions = _restrictions(name, policies)
+    controls = [r for r in restrictions if r.get("authority") != "Market"]   # a market disruption is not a control
+    score, band = supply_risk(conc, prisk, restricted=bool(controls))
     out = dict(m)
+    for k in ("strategicImportance", "strategicLabel", "shortageStatus"):   # were derived from a curated label
+        out.pop(k, None)
+    if band:
+        out["curatedRisk"] = m.get("curatedRisk") or m.get("supplyRisk")
+        out["supplyRisk"] = band
     out.update({
-        "strategicImportance": strategic,
-        "strategicLabel": "critical" if strategic >= 80 else "high" if strategic >= 60 else "moderate",
+        "producerRisk": prisk,
+        "supplyRiskScore": score,
+        "riskMethod": RISK_METHOD,
         "globalProduction": production,
         "topProducerShare": top_share,
-        "shortageStatus": shortage,
         "recyclability": recyclability,
         "alternatives": alternatives,
         "environmentalConcern": environmental,
-        "exportRestrictions": _restrictions(name, policies),
+        "exportRestrictions": restrictions,
         "priceSource": m.get("priceSource") or "curated estimate, undated",
     })
     out.pop("priceHistory", None)
@@ -98,4 +126,7 @@ def enrich_material(m: dict, policies: list[dict]) -> dict:
 def run(industry: str = "semiconductor") -> dict:
     materials = read_dataset(industry, "materials") or []
     policies = read_dataset(industry, "policies") or []
-    return {"materials": [enrich_material(m, policies) for m in materials]}
+    from sources.supplier_intel import political_lookup
+    countries = {p.get("country") for m in materials for p in m.get("topProducers") or []} - {None}
+    political = political_lookup(countries)
+    return {"materials": [enrich_material(m, policies, political) for m in materials]}

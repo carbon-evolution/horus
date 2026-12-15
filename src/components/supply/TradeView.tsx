@@ -28,7 +28,9 @@ function tradeStats(sankey: SankeyData, shipments: TradeShipment[]) {
     const inbound = sankey.links.filter((l) => l.target === m);
     const inTotal = inbound.reduce((s, l) => s + l.value, 0) || 1;
     for (const l of inbound) {
-      const share = l.value / inTotal;
+      // Producer share of supply when the band is a traded amount (#112): the
+      // share of recorded trade reads 100% whenever other producers have no rows.
+      const share = l.share != null ? l.share / 100 : l.value / inTotal;
       if (share > topDep.share) topDep = { material: sankey.nodes[m].name.trim(), country: sankey.nodes[l.source].name.trim(), share };
     }
   }
@@ -118,8 +120,9 @@ export function TradeView({ sankey, shipments, companySankey, materialLanes, usT
         {flowTab === "company" && <EdgeEvidenceList edges={edges} />}
         {flowTab === "country" && (
           <p className="mt-2 text-[10px] text-[var(--text-faint)]">
-            Producer shares from UN Comtrade 2024 export data (WITS, per-material HS codes); USGS · Statista industry
-            estimates where trade codes are ambiguous. Per-material provenance on the Raw Materials page.
+            {sankey.unit?.startsWith("$")
+              ? "Band thickness = 2024 import value from each producer (UN Comtrade, importer-declared origins). Producer shares (the \"top\" labels when no trade data exists) are curated unless the material's source on the Raw Materials page says UN Comtrade. Some trade codes are broader than the material; see Raw Materials."
+              : "Band thickness = producer share of supply; curated unless the material's source on the Raw Materials page says UN Comtrade."}
           </p>
         )}
       </Panel>

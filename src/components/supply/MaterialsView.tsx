@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import {
   LineChart, Line, ResponsiveContainer, YAxis, XAxis, Tooltip,
-  ScatterChart, Scatter, ZAxis, ReferenceLine, ReferenceArea, Cell,
+  ScatterChart, Scatter, ZAxis, ReferenceLine, ReferenceArea, Cell, LabelList,
 } from "recharts";
 import { useIndustry } from "@/lib/industry-context";
 import { INDUSTRY_LABEL, type RawMaterial, type RiskLevel, type WtoQr } from "@/lib/types";
@@ -16,9 +16,7 @@ const RISK_COLOR: Record<RiskLevel, string> = { high: "#ef4444", medium: "#f59e0
 const RISK_RANK: Record<RiskLevel, number> = { high: 3, medium: 2, low: 1 };
 const PRODUCER_COLORS = ["#3b82f6", "#a78bfa", "#34d399", "#f59e0b", "#f472b6"];
 const priceNum = (p: string) => parseFloat(p.replace(/[^0-9.]/g, "")) || 0;
-const shortageRank = (s?: string) => (s === "acute" ? 3 : s === "tight" ? 2 : 1);
-const shortageColor = (s?: string) => (s === "acute" ? "#f87171" : s === "tight" ? "#f59e0b" : "#34d399");
-const strategicColor = (l?: string) => (l === "critical" ? "#f87171" : l === "high" ? "#f59e0b" : "#34d399");
+const scoreColor = (v?: number | null) => (v == null ? "var(--text-faint)" : v >= 65 ? "#f87171" : v >= 45 ? "#f59e0b" : "#34d399");
 const concColor = (c: number) => (c >= 80 ? "var(--risk-high)" : c >= 60 ? "var(--risk-med)" : "var(--risk-low)");
 
 type SortKey = "name" | "price" | "concentration" | "strategic" | "risk";
@@ -58,7 +56,7 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
   const [sortDir, setSortDir] = useState<1 | -1>(-1);
   const [selectedId, setSelectedId] = useState<string | null>(materials[0]?.id ?? null);
 
-  const strat = (m: RawMaterial) => m.strategicImportance ?? m.concentration;
+  const strat = (m: RawMaterial) => m.producerRisk?.score ?? -1;
 
   const sorted = useMemo(() => {
     const val = (m: RawMaterial): number | string =>
@@ -87,10 +85,11 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
   const mostConc = materials.reduce((a, b) => (b.concentration > a.concentration ? b : a), materials[0]);
   const avgConc = Math.round(materials.reduce((s, m) => s + m.concentration, 0) / (materials.length || 1));
 
-  const scatter = materials.map((m) => ({
-    id: m.id, name: m.name, x: m.concentration, y: strat(m),
-    z: shortageRank(m.shortageStatus), color: RISK_COLOR[m.supplyRisk], risk: m.supplyRisk,
+  const scatter = materials.filter((m) => m.producerRisk).map((m) => ({
+    id: m.id, name: m.name, x: m.concentration, y: m.producerRisk!.score, cover: m.producerRisk!.coveredShare,
+    z: m.supplyRiskScore ?? 50, color: RISK_COLOR[m.supplyRisk], risk: m.supplyRisk,
   }));
+  const method = materials.find((m) => m.riskMethod)?.riskMethod;
 
   // A plain function, not a component: rendering <Arrow /> from a value
   // created during render remounts it every pass (react-hooks/static-components).
@@ -109,10 +108,10 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
         <StatTile label="Most Concentrated" value={`${mostConc?.concentration ?? 0}%`} sub={mostConc?.name} icon="Crosshair" accent="#a78bfa" />
       </div>
 
-      {/* ── Supply-risk matrix: concentration × strategic importance ── */}
+      {/* ── Supply-risk matrix: concentration × producer-country risk (#112) ── */}
       <Panel title="Supply-Risk Matrix" action={`avg concentration ${avgConc}%`}>
         <div className="text-[11px] text-[var(--text-dim)]">
-          Each dot is a material · x = sourcing concentration · y = strategic importance · colour = supply risk · larger = tighter supply. Top-right = critical chokepoints.
+          Each dot is a material · x = sourcing concentration (top-3 producer share) · y = political instability inside the producing countries (World Bank WGI, weighted by share; export controls are not part of it) · colour and size = supply risk. Top-right = concentrated in unstable countries.
         </div>
         <div className="mt-2 h-[300px] w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -123,8 +122,8 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
               <ReferenceLine y={66} stroke="#334155" strokeDasharray="3 3" />
               <XAxis type="number" dataKey="x" name="Concentration" domain={[0, 100]} unit="%"
                 tick={{ fontSize: 11, fill: "#8b98b8" }} label={{ value: "Sourcing concentration →", position: "bottom", fontSize: 11, fill: "#64748b" }} />
-              <YAxis type="number" dataKey="y" name="Strategic" domain={[0, 100]}
-                tick={{ fontSize: 11, fill: "#8b98b8" }} label={{ value: "Strategic ↑", angle: -90, position: "insideLeft", fontSize: 11, fill: "#64748b" }} />
+              <YAxis type="number" dataKey="y" name="Producer risk" domain={[0, 100]}
+                tick={{ fontSize: 11, fill: "#8b98b8" }} label={{ value: "Producer instability ↑", angle: -90, position: "insideLeft", fontSize: 11, fill: "#64748b" }} />
               <ZAxis type="number" dataKey="z" range={[80, 420]} />
               <Tooltip
                 cursor={{ strokeDasharray: "3 3" }}
@@ -135,7 +134,7 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
                   return (
                     <div className="rounded-lg border border-[var(--panel-border)] bg-[var(--bg)]/95 px-2.5 py-1.5 text-xs">
                       <div className="font-semibold">{p.name}</div>
-                      <div className="text-[11px] text-[var(--text-dim)]">Concentration {p.x}% · Strategic {p.y}</div>
+                      <div className="text-[11px] text-[var(--text-dim)]">Concentration {p.x}% · producer risk {p.y} (covers {p.cover}% of supply)</div>
                       <div className="text-[11px] capitalize" style={{ color: p.color }}>{p.risk} supply risk</div>
                     </div>
                   );
@@ -147,10 +146,12 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
                   <Cell key={s.id} fill={s.color} fillOpacity={selected?.id === s.id ? 1 : 0.7}
                     stroke={selected?.id === s.id ? "#e2e8f0" : "none"} strokeWidth={2} style={{ cursor: "pointer" }} />
                 ))}
+                <LabelList dataKey="name" position="right" style={{ fontSize: 10, fill: "#8b98b8" }} />
               </Scatter>
             </ScatterChart>
           </ResponsiveContainer>
         </div>
+        {method && <p className="mt-1 text-[10px] text-[var(--text-faint)]">{method} Materials without a scored producer keep their curated label and are not plotted.</p>}
       </Panel>
 
       {/* ── Comparison table + detail ── */}
@@ -162,7 +163,7 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
                 <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("name")}>Material{arrow("name")}</th>
                 <th className="cursor-pointer pb-2 pr-3 text-right font-medium" onClick={() => toggleSort("price")}>Spot price{arrow("price")}</th>
                 <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("concentration")}>Concentration{arrow("concentration")}</th>
-                <th className="cursor-pointer pb-2 pr-3 text-right font-medium" onClick={() => toggleSort("strategic")}>Strategic{arrow("strategic")}</th>
+                <th className="cursor-pointer pb-2 pr-3 text-right font-medium" onClick={() => toggleSort("strategic")} title="World Bank WGI political instability of the producing countries, weighted by share">Producer risk{arrow("strategic")}</th>
                 <th className="cursor-pointer pb-2 text-right font-medium" onClick={() => toggleSort("risk")}>Risk{arrow("risk")}</th>
               </tr>
             </thead>
@@ -198,7 +199,7 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
                       </div>
                     </td>
                     <td className="py-2 pr-3 text-right">
-                      <span className="font-semibold" style={{ color: strategicColor(m.strategicLabel) }}>{m.strategicImportance ?? "—"}</span>
+                      <span className="font-semibold" style={{ color: scoreColor(m.producerRisk?.score) }}>{m.producerRisk?.score ?? "—"}</span>
                     </td>
                     <td className="py-2 text-right"><RiskBadge level={m.supplyRisk} /></td>
                   </tr>
@@ -222,12 +223,12 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
                 <div className="text-[9px] text-[var(--text-faint)]" title={selected.priceSource ?? undefined}>Spot price{selected.priceSource ? ` · ${selected.priceSource}` : ""}</div>
               </div>
               <div className="rounded-lg bg-[var(--panel-2)] p-2">
-                <div className="text-sm font-bold" style={{ color: strategicColor(selected.strategicLabel) }}>{selected.strategicImportance ?? "—"}</div>
-                <div className="text-[9px] text-[var(--text-faint)] capitalize">{selected.strategicLabel ?? "strategic"}</div>
+                <div className="text-sm font-bold" style={{ color: scoreColor(selected.producerRisk?.score) }}>{selected.producerRisk?.score ?? "—"}</div>
+                <div className="text-[9px] text-[var(--text-faint)]" title={selected.producerRisk?.source}>Producer risk{selected.producerRisk ? ` · ${selected.producerRisk.coveredShare}% of supply` : ""}</div>
               </div>
               <div className="rounded-lg bg-[var(--panel-2)] p-2">
-                <div className="text-sm font-bold capitalize" style={{ color: shortageColor(selected.shortageStatus) }}>{selected.shortageStatus ?? "—"}</div>
-                <div className="text-[9px] text-[var(--text-faint)]">Supply status</div>
+                <div className="text-sm font-bold" style={{ color: scoreColor(selected.supplyRiskScore) }}>{selected.supplyRiskScore ?? "—"}</div>
+                <div className="text-[9px] text-[var(--text-faint)]" title={selected.riskMethod}>Supply-risk score</div>
               </div>
             </div>
 
@@ -272,6 +273,13 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
               </div>
               {selected.source && (
                 <div className="mt-1.5 text-[10px] text-[var(--text-faint)]">Source: {selected.source}</div>
+              )}
+              {selected.trade && (
+                <div className="mt-1 text-[10px] text-[var(--text-faint)]">
+                  Traded {selected.trade.year} (HS {selected.trade.hs}, imports by {selected.trade.importers}):{" "}
+                  {(selected.topProducers ?? []).map((p) => `${p.country} ${p.tradeValueUsd ? `$${(p.tradeValueUsd / 1e6).toFixed(0)}M` : "no data"}`).join(" · ")}
+                  {selected.trade.covers ? <span className="block">{selected.trade.covers}.</span> : null}
+                </div>
               )}
             </div>
 

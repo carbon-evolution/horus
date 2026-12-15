@@ -58,6 +58,8 @@ function buildModel(data: SankeyData): Model {
     const outbound = data.links.filter((l) => l.source === idx);
     const inTotal = inbound.reduce((s, l) => s + l.value, 0) || 1;
     const outTotal = outbound.reduce((s, l) => s + l.value, 0) || 1;
+    // No trade data at all for this material: fall back to its producer shares (#112).
+    const untraded = inbound.length > 0 && inbound.every((l) => l.noTrade);
     inTotalOf.set(idx, inTotal);
     outTotalOf.set(idx, outTotal);
     matInfo.set(idx, {
@@ -65,7 +67,7 @@ function buildModel(data: SankeyData): Model {
       color: matColor.get(idx)!,
       total: inbound.reduce((s, l) => s + l.value, 0),
       sources: inbound
-        .map((l) => ({ name: name(l.source), value: l.value, share: l.value / inTotal }))
+        .map((l) => ({ name: name(l.source), value: l.value, share: untraded ? (l.share ?? 0) / 100 : l.value / inTotal }))
         .sort((a, b) => b.value - a.value),
       destinations: outbound
         .map((l) => ({ name: name(l.target), value: l.value, share: l.value / outTotal }))
@@ -240,7 +242,7 @@ export function RawMaterialsSankey({ data: raw, variant = "country", compact = f
       x1 = m.x + MAT_HALF; y1 = m.y; x2 = d.x; y2 = d.y;
     }
     const on = selected === null || l.source === selected || l.target === selected;
-    return [{ i, x1, y1, x2, y2, color, value: l.value, on }];
+    return [{ i, x1, y1, x2, y2, color, value: l.value, on, dashed: !!l.noTrade }];
   });
 
   function toSvg(e: React.PointerEvent) {
@@ -299,7 +301,8 @@ export function RawMaterialsSankey({ data: raw, variant = "country", compact = f
               fill="none"
               stroke={l.color}
               strokeOpacity={l.on ? 0.55 : 0.08}
-              strokeWidth={width(l.value)}
+              strokeWidth={l.dashed ? MIN_STROKE : width(l.value)}
+              strokeDasharray={l.dashed ? "4 4" : undefined}
               strokeLinecap="round"
             />
           ))}
@@ -473,7 +476,7 @@ export function RawMaterialsSankey({ data: raw, variant = "country", compact = f
         })}
       </div>
       <div className="mt-1 shrink-0 text-[10px] text-[var(--text-faint)]">
-        Line thickness ∝ {variant === "company" ? "number of curated supply links" : "share of supply"}{data.unit ? ` (${data.unit})` : ""} · {compact ? "click a material to trace it · open Trade & Shipments for detail" : "drag to reposition · click any node for details"}
+        Line thickness ∝ {variant === "company" ? "number of curated supply links" : data.unit?.startsWith("$") ? "value traded" : "share of supply"}{data.unit ? ` (${data.unit})` : ""}{data.basis ? ` · ${data.basis}` : ""} · {compact ? "click a material to trace it · open Trade & Shipments for detail" : "drag to reposition · click any node for details"}
       </div>
     </div>
   );

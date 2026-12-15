@@ -214,9 +214,18 @@ def test_enrich_material_deep_fields_and_restrictions():
          "topProducers": [{"country": "China", "share": 90}, {"country": "Japan", "share": 5}]}
     policies = [{"title": "China gallium/germanium export licensing", "authority": "MOFCOM",
                  "summary": "Export permits required for gallium."}]
-    out = enrich_material(m, policies)
-    assert out["strategicLabel"] in ("critical", "high", "moderate")
-    assert out["topProducerShare"] == 90 and out["shortageStatus"] == "acute"
+    out = enrich_material(m, policies, {"China": 60, "Japan": 20})
+    # computed, not curated (#112): producer risk = share-weighted WGI instability
+    assert out["producerRisk"]["score"] == round((90 * 60 + 5 * 20) / 95) and out["producerRisk"]["coveredShare"] == 95
+    assert out["supplyRiskScore"] == round((90 + 58) / 2) and out["supplyRisk"] == "high" and out["curatedRisk"] == "high"
+    from sources.materials_intel import supply_risk
+    assert supply_risk(80, {"score": 30}) == (55, "medium")
+    assert supply_risk(80, {"score": 30}, restricted=True) == (55, "high")   # export control lifts one band
+    assert supply_risk(None, {"score": 30}) == (None, None)
+    assert "strategicImportance" not in out and "shortageStatus" not in out
+    assert out["topProducerShare"] == 90
+    no_wgi = enrich_material({**m, "supplyRisk": "medium"}, [], {})
+    assert no_wgi["producerRisk"] is None and no_wgi["supplyRisk"] == "medium"     # nothing to compute: label kept
     assert out["globalProduction"] == "~600 t/yr" and out["recyclability"] == "low"
     assert out["alternatives"] and out["exportRestrictions"][0]["authority"] == "MOFCOM"
     assert "priceHistory" not in out and out["priceSource"] == "curated estimate, undated"   # no generated series (#96)
@@ -412,6 +421,21 @@ def test_material_sankey_matches_curated_producers():
     assert inbound["Japan"] == 78 and inbound["USA"] == 10  # verbatim curated shares
     # no invented consumer column (#96)
     assert not any(n.endswith(" ") for n in names) and len(sk["links"]) == 2
+
+
+def test_material_sankey_thickness_is_traded_value():
+    from sources.comtrade import trade_values
+    prods = trade_values([{"country": "China", "share": 90}, {"country": "Japan", "share": 5}], {"China": 2.5e9, "USA": 1e6})
+    assert prods[0]["tradeValueUsd"] == 2500000000 and prods[1]["tradeValueUsd"] is None   # no row -> None, not 0
+    mats = [{"name": "Gallium", "concentration": 95, "topProducers": prods, "trade": {"year": 2024}},
+            {"name": "CoWoS", "concentration": 85, "topProducers": [{"country": "Taiwan", "share": 85}]}]
+    sk = build_material_sankey(mats)
+    names = [n["name"] for n in sk["nodes"]]
+    by = {(names[l["source"]], names[l["target"]]): l for l in sk["links"]}
+    assert sk["unit"] == "$M imported in 2024"
+    assert by[("China", "Gallium")]["value"] == 2500.0 and by[("China", "Gallium")]["share"] == 90
+    assert by[("Japan", "Gallium")]["noTrade"] is True and by[("Japan", "Gallium")]["value"] == 0
+    assert by[("Taiwan", "CoWoS")]["noTrade"] is True                     # units never mixed
 
 
 def test_material_lanes_go_to_facility_hubs_without_invented_value():
@@ -1346,3 +1370,24 @@ def test_sec_edges_verify_statuses():
     assert S.verify({"supplier": "Ganfeng Lithium", "buyer": "CATL"}, look)["status"] == "no SEC filer"
     assert S.verify({"supplier": "TSMC", "buyer": "Apple"}, lambda f, o: "error")["status"] == "check failed"
     assert S._q("TSMC") == '"TSMC" OR "Taiwan Semiconductor Manufacturing"'
+
+
+def test_research_rows_from_filed_financials():
+    from sources.research import rows
+    fin = [{"company": "Amazon", "revenue": 797.45, "rnd": None, "source": "SEC/DART filings"},
+           {"company": "Meta", "revenue": 241.61, "rnd": 76.54, "source": "SEC/DART filings"},
+           {"company": "GS Yuasa", "revenue": 3.93, "rnd": 0, "source": "Yahoo Finance"}]
+    r = {x["company"]: x for x in rows(fin, [{"company": "Meta", "total": 1234}])}
+    assert r["Amazon"]["rndExpense"] == "—" and r["Amazon"]["rndPct"] is None     # not $0.0B
+    assert r["GS Yuasa"]["rndExpense"] == "—"
+    assert r["Meta"]["rndExpense"] == "$76.5B" and r["Meta"]["rndPct"] == 31.7 and r["Meta"]["patents"] == "1,234"
+
+
+def test_market_snapshot_movers_have_the_right_sign():
+    from sources.derive import build_market_snapshot
+    cos = [{"id": "a", "name": "A", "marketCap": "$1.0T", "change24h": 0.0},
+           {"id": "b", "name": "B", "marketCap": "$0.5T", "change24h": -0.7},
+           {"id": "c", "name": "C", "marketCap": "$0.2T", "change24h": -5.1}]
+    s = build_market_snapshot(cos)
+    assert s["topGainers"] == [] and [m["id"] for m in s["topLosers"]] == ["c", "b"]
+    assert s["advancers"] == 0 and s["decliners"] == 2 and s["asOf"].endswith("UTC")

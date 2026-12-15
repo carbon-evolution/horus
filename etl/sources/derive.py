@@ -94,8 +94,10 @@ def build_market_snapshot(companies: list[dict]) -> dict | None:
         "decliners": sum(1 for c in ch if c["change24h"] < 0),
         "avgYtdPct": round(sum(yts) / len(yts), 1) if yts else 0.0,
         "top3ConcentrationPct": round(top3 / total * 100, 1),
-        "topGainers": [mover(c) for c in sorted(ch, key=lambda c: -c["change24h"])[:3]],
-        "topLosers": [mover(c) for c in sorted(ch, key=lambda c: c["change24h"])[:3]],
+        # only names that actually rose / fell (a 0.00% or negative "gainer" was shown before, #112)
+        "topGainers": [mover(c) for c in sorted(ch, key=lambda c: -c["change24h"]) if c["change24h"] > 0][:3],
+        "topLosers": [mover(c) for c in sorted(ch, key=lambda c: c["change24h"]) if c["change24h"] < 0][:3],
+        "asOf": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "leaders": [{"id": c["id"], "name": c["name"], "ticker": c.get("ticker", ""),
                      "marketCap": c.get("marketCap", ""),
                      "capSharePct": round(_cap_num(c.get("marketCap")) / total * 100, 1)}
@@ -220,9 +222,27 @@ def build_material_sankey(materials: list[dict]) -> dict:
             nodes.append({"name": name})
         return index[name]
 
-    links = [{"source": node(p["country"]), "target": node(m["name"]), "value": p["share"]}
-             for m in mats for p in m["topProducers"]]
-    return {"nodes": nodes, "links": links, "unit": "% of supply"}
+    # Thickness = quantity traded (#112): 2024 import value from UN Comtrade
+    # where the material has an HS code. Units are never mixed: materials
+    # without trade data are drawn as thin "no trade data" links.
+    traded = any(p.get("tradeValueUsd") for m in mats for p in m["topProducers"])
+    if not traded:
+        links = [{"source": node(p["country"]), "target": node(m["name"]), "value": p["share"]}
+                 for m in mats for p in m["topProducers"]]
+        return {"nodes": nodes, "links": links, "unit": "% of supply"}
+    links = []
+    for m in mats:
+        for p in m["topProducers"]:
+            v = p.get("tradeValueUsd")
+            link = {"source": node(p["country"]), "target": node(m["name"]), "share": p["share"],
+                    "value": round(v / 1e6, 1) if v else 0}
+            if not v:
+                link["noTrade"] = True
+            links.append(link)
+    year = next((m["trade"]["year"] for m in mats if m.get("trade")), None)
+    return {"nodes": nodes, "links": links, "unit": f"$M imported{f' in {year}' if year else ''}",
+            "basis": "UN Comtrade, imports declared by China, USA, Japan, South Korea, Germany, Belgium, "
+                     "Netherlands and India. Dashed = no trade data for that producer or material."}
 
 
 def run(industry: str = "semiconductor") -> dict:
