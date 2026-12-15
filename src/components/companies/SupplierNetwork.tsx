@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Company, FilingRelationship, RiskLevel, SupplierEdge } from "@/lib/types";
-import { groupBy, mergeCounterparts, type Counterpart } from "@/lib/supply-network";
+import { docShort, groupBy, mergeCounterparts, type Counterpart } from "@/lib/supply-network";
 import { CompanyLink } from "@/components/ui/CompanyLink";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { safeHref } from "@/lib/safe-href";
@@ -20,7 +20,7 @@ const colorOf = (c: Counterpart) => (c.risk ? RISK_COLOR[c.risk] : FILING_COLOR)
 
 function FilingRef({ f }: { f: FilingRelationship }) {
   const who = f.statedBy === "company" ? `${f.company}'s` : `${f.counterpart}'s`;
-  const label = `${who} ${f.document.split(" ")[0]}`;
+  const label = `${who} ${docShort(f.document)}`;
   const href = safeHref(f.url);
   const title = `${who} ${f.document}${f.lastSeen ? `, ${f.lastSeen}` : ""} · ${f.source} · confidence ${f.confidence}`;
   return href ? (
@@ -62,6 +62,7 @@ export function SupplierNetwork({ company, edges, filings = [] }: { company: Com
   const [showAll, setShowAll] = useState(false);
   const key = company.name.toLowerCase();
   const mine = filings.filter((f) => f.company.toLowerCase() === key);
+  const partners = mine.filter((f) => f.side === "partner");
   const allSuppliers = mergeCounterparts(groupBy(edges.filter((e) => e.buyer.toLowerCase() === key), "supplier"), mine.filter((f) => f.side === "upstream"));
   const allCustomers = mergeCounterparts(groupBy(edges.filter((e) => e.supplier.toLowerCase() === key), "buyer"), mine.filter((f) => f.side === "downstream"));
   const suppliers = showAll ? allSuppliers : allSuppliers.slice(0, TOP);
@@ -72,7 +73,7 @@ export function SupplierNetwork({ company, edges, filings = [] }: { company: Com
   const centerY = height / 2;
   const rowY = (i: number) => i * ROW_H + ROW_H / 2 - 5;
 
-  if (!allSuppliers.length && !allCustomers.length) {
+  if (!allSuppliers.length && !allCustomers.length && !partners.length) {
     return <p className="text-sm text-[var(--text-faint)]">No supplier or customer relationships mapped for this company.</p>;
   }
 
@@ -109,6 +110,7 @@ export function SupplierNetwork({ company, edges, filings = [] }: { company: Com
           {customers.map((c) => <NodeCard key={c.name} c={c} align="left" />)}
         </div>
       </div>
+      {partners.length > 0 && <PartnerChips partners={partners} />}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[var(--text-faint)]">
         <span>
           Solid = curated tier-1 edge, colored by worst risk (green low · amber medium · red high). Dashed = stated in an SEC
@@ -119,6 +121,28 @@ export function SupplierNetwork({ company, edges, filings = [] }: { company: Com
             {showAll ? "Show top 8" : `Show all (${hidden} more)`}
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Partners, counterparties and 8-K agreements (#80): no supply direction, so a
+ *  separate group rather than a side of the network. */
+export function PartnerChips({ partners }: { partners: FilingRelationship[] }) {
+  return (
+    <div className="mt-3 border-t border-[var(--panel-border)] pt-3">
+      <div className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-faint)]">
+        Partners &amp; agreements ({partners.length}, from SEC filings)
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {partners.map((f) => (
+          <span key={f.counterpart} className="rounded-md border border-[var(--panel-border)] bg-[var(--panel-2)] px-2 py-1 text-xs">
+            <CompanyLink name={f.counterpart} />{" "}
+            <span className="text-[10px] text-[var(--text-faint)]">
+              {f.event ?? (f.kind === "counterparty" ? "counterparty" : "partner")} · <FilingRef f={f} />
+            </span>
+          </span>
+        ))}
       </div>
     </div>
   );

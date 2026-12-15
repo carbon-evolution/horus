@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { useIndustry } from "@/lib/industry-context";
@@ -43,6 +44,7 @@ export function CompanyProfile({
   summary,
   supplierEdges,
   filingRelationships = [],
+  companyNews = [],
 }: {
   id: string;
   company: Company;
@@ -58,8 +60,11 @@ export function CompanyProfile({
   summary: string | null;
   supplierEdges: SupplierEdge[];
   filingRelationships?: FilingRelationship[];
+  companyNews?: NewsItem[];
 }) {
   const industry = useIndustry();
+  const [allNewsShown, setAllNewsShown] = useState(false);
+  const [allFilingsShown, setAllFilingsShown] = useState(false);
 
   if (!company) {
     return (
@@ -73,7 +78,13 @@ export function CompanyProfile({
   }
 
   const facilities = allFacilities.filter((f) => f.companyId === id);
-  const news = allNews.filter((n) => n.company.toLowerCase() === company.name.toLowerCase()).slice(0, 4);
+  // The company's own feed (#80) first, then its industry-feed items; deduped by headline.
+  const seenHeadlines = new Set<string>();
+  const companyFeed = [...companyNews, ...allNews.filter((n) => n.company.toLowerCase() === company.name.toLowerCase())]
+    .filter((n) => !seenHeadlines.has(n.headline.toLowerCase()) && seenHeadlines.add(n.headline.toLowerCase()))
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  const news = allNewsShown ? companyFeed : companyFeed.slice(0, 6);
+  const shownFilings = allFilingsShown ? filings : filings.slice(0, 6);
   const patent = allPatents.find((p) => p.company.toLowerCase() === company.name.toLowerCase());
 
   // Merge the SEC-filing annual series (R&D / capex / acquisitions) into one
@@ -303,6 +314,11 @@ export function CompanyProfile({
         {/* news */}
         <Panel title="Recent News">
           {news.length ? <NewsFeed news={news} /> : <p className="text-sm text-[var(--text-faint)]">No recent company-specific news.</p>}
+          {companyFeed.length > 6 && (
+            <button type="button" onClick={() => setAllNewsShown((v) => !v)} className="mt-3 rounded border border-[var(--panel-border)] px-2 py-0.5 text-[11px] text-[var(--text-dim)] hover:text-[var(--text)]">
+              {allNewsShown ? "Show latest 6" : `Show all ${companyFeed.length} stories`}
+            </button>
+          )}
         </Panel>
       </div>
 
@@ -348,7 +364,7 @@ export function CompanyProfile({
         <Panel title="Recent Filings & M&A">
           {filings.length ? (
             <ul className="divide-y divide-[var(--panel-border)] text-sm">
-              {filings.map((f, i) => (
+              {shownFilings.map((f, i) => (
                 <li key={i} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <div className="truncate">{f.label}</div>
@@ -362,6 +378,11 @@ export function CompanyProfile({
             </ul>
           ) : (
             <p className="text-sm text-[var(--text-faint)]">No regulatory filings on record (private, or a jurisdiction not yet wired).</p>
+          )}
+          {filings.length > 6 && (
+            <button type="button" onClick={() => setAllFilingsShown((v) => !v)} className="mt-2 rounded border border-[var(--panel-border)] px-2 py-0.5 text-[11px] text-[var(--text-dim)] hover:text-[var(--text)]">
+              {allFilingsShown ? "Show latest 6" : `Show all ${filings.length} filings`}
+            </button>
           )}
         </Panel>
       </div>

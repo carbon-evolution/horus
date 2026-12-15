@@ -28,6 +28,9 @@ ITEM_LABEL = {
 }
 
 
+MAX_FILINGS = 15  # notable filings kept per company (#80)
+
+
 def _sec_doc_url(cik: str, accession: str, doc: str) -> str:
     """Build the public EDGAR document URL from submission metadata."""
     acc = accession.replace("-", "")
@@ -102,7 +105,9 @@ def run(industry: str = "semiconductor") -> dict:
         docs = rec.get("primaryDocument", [])
         picked_alert = False
         per_company: list[dict] = []
-        for i in range(min(len(forms), 60)):
+        # The whole recent list (~1,000 rows): insider Form 4s can crowd out the
+        # notable filings in a short window (#80, Palantir kept only 4 of 60).
+        for i in range(len(forms)):
             if not _form_key(forms[i]):
                 continue
             accepted = accepted_all[i]
@@ -112,13 +117,15 @@ def run(industry: str = "semiconductor") -> dict:
                     alerts.append((_epoch(accepted), a))
                     idx += 1
                     picked_alert = True
-            if len(per_company) < 6:
+            if len(per_company) < MAX_FILINGS:
                 per_company.append({
                     "form": forms[i],
                     "date": dates[i] if i < len(dates) else accepted[:10],
                     "label": _filing_label(forms[i], items[i]),
                     "href": _sec_doc_url(cik, accessions[i], docs[i]) if i < len(accessions) and i < len(docs) else "",
                 })
+            if len(per_company) >= MAX_FILINGS and picked_alert:
+                break
         if per_company:
             filings[e["id"]] = per_company
     alerts.sort(key=lambda t: -t[0])

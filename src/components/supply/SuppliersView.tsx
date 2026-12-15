@@ -8,6 +8,8 @@ import {
 import { useIndustry } from "@/lib/industry-context";
 import { INDUSTRY_LABEL, type FilingRelationship, type SupplierEdge, type SupplierProfile, type RiskLevel } from "@/lib/types";
 import { safeHref } from "@/lib/safe-href";
+import { docShort } from "@/lib/supply-network";
+import { PartnerChips } from "@/components/companies/SupplierNetwork";
 import { useFocus } from "@/lib/focus";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -85,7 +87,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
   // buyer → supplier network (multi-tier edges) — kept as a secondary view
   // Buyers: curated edges plus every company whose SEC filings name suppliers (#76).
   const buyers = useMemo(
-    () => [...new Set([...edges.map((e) => e.buyer), ...filings.filter((f) => f.side === "upstream").map((f) => f.company)])],
+    () => [...new Set([...edges.map((e) => e.buyer), ...filings.map((f) => f.company)])],
     [edges, filings],
   );
   const [picked, setPicked] = useState<string>(buyers[0] ?? "");
@@ -95,6 +97,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
   const curatedNames = new Set(rows.map((e) => e.supplier.toLowerCase()));
   const filingSuppliers = filings.filter((f) => f.company === buyer && f.side === "upstream" && !curatedNames.has(f.counterpart.toLowerCase()));
   const filingCustomers = filings.filter((f) => f.company === buyer && f.side === "downstream");
+  const filingPartners = filings.filter((f) => f.company === buyer && f.side === "partner");
   const supplierCount = (b: string) =>
     new Set([...edges.filter((e) => e.buyer === b).map((e) => e.supplier.toLowerCase()),
       ...filings.filter((f) => f.company === b && f.side === "upstream").map((f) => f.counterpart.toLowerCase())]).size;
@@ -325,7 +328,8 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
               </div>
             </div>
           )}
-          {(filingSuppliers.length > 0 || filingCustomers.length > 0) && (
+          {filingPartners.length > 0 && <PartnerChips partners={filingPartners} />}
+          {(filingSuppliers.length > 0 || filingCustomers.length > 0 || filingPartners.length > 0) && (
             <p className="mt-2 text-[10px] text-[var(--text-faint)]">SEC rows: stated in an SEC filing (SEC EDGAR via GDELT Cloud); spend and risk are not assessed.</p>
           )}
         </Panel>
@@ -336,7 +340,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
 
 function FilingCite({ f }: { f: FilingRelationship }) {
   const who = f.statedBy === "company" ? f.company : f.counterpart;
-  const label = `${who}'s ${f.document.split(" ")[0]}`;
+  const label = `${who}'s ${docShort(f.document)}`;
   const href = safeHref(f.url);
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer" title={`${who}'s ${f.document}`} className="underline decoration-dotted hover:text-[var(--text)]">{label}</a>

@@ -2,6 +2,7 @@
 import type { NewsItem, RiskLevel } from "@/lib/types";
 import { useFocus, focusDim } from "@/lib/focus";
 import { relativeAgo } from "@/lib/relative-time";
+import { safeHref } from "@/lib/safe-href";
 
 const IMPACT_BG: Record<RiskLevel, string> = {
   high: "var(--risk-high)",
@@ -19,7 +20,13 @@ export function NewsFeed({ news }: { news: NewsItem[] }) {
             {n.company.slice(0, 3).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] leading-snug">{n.headline}</p>
+            <p className="text-[13px] leading-snug">
+              {safeHref(n.url) ? (
+                <a href={safeHref(n.url)!} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent)] hover:underline">{n.headline}</a>
+              ) : (
+                n.headline
+              )}
+            </p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <span
                 className="rounded px-1.5 py-0.5 text-[10px] font-medium text-white"

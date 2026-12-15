@@ -49,6 +49,7 @@ export interface NewsItem {
   ago: string;      // ingest-time snapshot; stale for old items — prefer `date`
   date?: string;    // ISO publication date; UI derives the relative time live
   provider?: string; // publisher or feed (GDELT domain, or Yahoo Finance provider, #70)
+  url?: string | null; // article link (#80)
   sentiment?: "positive" | "neutral" | "negative";
   // Enrichment (sources/news_enrich.py) — optional so un-enriched items still type.
   category?: string;
@@ -220,13 +221,15 @@ export interface SupplierEdge {
 export interface FilingRelationship {
   company: string;
   counterpart: string;
-  side: "upstream" | "downstream";
+  side: "upstream" | "downstream" | "partner"; // partner: no supply direction (#80)
   statedBy: "company" | "counterpart"; // whose filing states it
   document: string;                    // e.g. "10-K Item 1 (Business)"
   url?: string | null;                 // EDGAR filing index
   lastSeen?: string | null;
   confidence: number;
   source: string;
+  kind?: string | null;  // partner rows: partner | counterparty | material_event
+  event?: string | null; // 8-K event, e.g. "material agreement"
 }
 export interface ProducerShare {
   country: string;
