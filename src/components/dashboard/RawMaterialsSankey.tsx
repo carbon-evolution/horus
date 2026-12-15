@@ -391,7 +391,7 @@ export function RawMaterialsSankey({ data: raw, variant = "country", compact = f
               ))}
             </div>
 
-            <div className="mt-3 text-[11px] font-medium text-[var(--text-dim)]">{T.shipsTo} ({selMat.destinations.length})</div>
+            {selMat.destinations.length > 0 && <div className="mt-3 text-[11px] font-medium text-[var(--text-dim)]">{T.shipsTo} ({selMat.destinations.length})</div>}
             <div className="mt-1 space-y-1">
               {selMat.destinations.map((d) => (
                 <div key={d.name} className="flex justify-between text-[11px]">

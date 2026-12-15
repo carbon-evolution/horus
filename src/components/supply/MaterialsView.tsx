@@ -189,7 +189,7 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-lg bg-[var(--panel-2)] p-2">
                 <div className="text-sm font-bold">{selected.price}</div>
-                <div className="text-[9px] text-[var(--text-faint)]">Spot price</div>
+                <div className="text-[9px] text-[var(--text-faint)]" title={selected.priceSource ?? undefined}>Spot price{selected.priceSource ? ` · ${selected.priceSource}` : ""}</div>
               </div>
               <div className="rounded-lg bg-[var(--panel-2)] p-2">
                 <div className="text-sm font-bold" style={{ color: strategicColor(selected.strategicLabel) }}>{selected.strategicImportance ?? "—"}</div>
@@ -249,8 +249,8 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
               {selected.globalProduction && selected.globalProduction !== "—" && (
                 <div className="flex justify-between"><dt className="text-[var(--text-faint)]">Global production</dt><dd className="text-[var(--text-dim)]">{selected.globalProduction}</dd></div>
               )}
-              {selected.importReliance != null && (
-                <div className="flex justify-between"><dt className="text-[var(--text-faint)]">Import reliance</dt><dd className="text-[var(--text-dim)]">{selected.importReliance}%</dd></div>
+              {selected.topProducerShare != null && (
+                <div className="flex justify-between"><dt className="text-[var(--text-faint)]">Top producer share</dt><dd className="text-[var(--text-dim)]">{selected.topProducerShare}%</dd></div>
               )}
               {selected.recyclability && selected.recyclability !== "n/a" && (
                 <div className="flex justify-between"><dt className="text-[var(--text-faint)]">Recyclability</dt><dd className="capitalize text-[var(--text-dim)]">{selected.recyclability}</dd></div>

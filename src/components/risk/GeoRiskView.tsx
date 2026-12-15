@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useIndustry } from "@/lib/industry-context";
 import { INDUSTRY_LABEL, type GeoRisk, type Chokepoint, type TradeShipment, type RawMaterial, type SupplierEdge } from "@/lib/types";
-import { chokepointsForLane, volumeToBillions } from "@/lib/maritime";
+import { chokepointsForLane } from "@/lib/maritime";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
@@ -37,7 +37,7 @@ export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, ed
     const map = new Map<string, CpExposure>();
     for (const c of chokepoints) map.set(c.name, { name: c.name, share: c.share, risk: c.risk, value: 0, lanes: [], materials: [] });
     for (const s of seaLanes) {
-      const v = volumeToBillions(s.volume);
+      const v = 1; // one material route; lanes carry producer share, not a trade value (#96)
       for (const cpName of chokepointsForLane(s.origin, s.destination)) {
         const cp = map.get(cpName);
         if (!cp) continue;
@@ -49,10 +49,10 @@ export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, ed
     return [...map.values()].sort((a, b) => b.value - a.value || (b.risk === "high" ? 1 : 0) - (a.risk === "high" ? 1 : 0));
   }, [chokepoints, seaLanes]);
 
-  const totalSeaValue = seaLanes.reduce((s, l) => s + volumeToBillions(l.volume), 0);
+  const totalSeaValue = seaLanes.length;
   const exposedCount = exposure.filter((c) => c.value > 0).length;
   const topCp = exposure.find((c) => c.value > 0);
-  const fmt = (v: number) => (v >= 1 ? `$${v.toFixed(1)}B` : v > 0 ? `$${Math.round(v * 1000)}M` : "$0");
+  const fmt = (v: number) => `${v} route${v === 1 ? "" : "s"}`;
 
   return (
     <div className="space-y-3">
@@ -81,7 +81,7 @@ export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, ed
           <>
             <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <StatTile label="Sea Lanes Tracked" value={seaLanes.length} icon="Ship" accent="#38bdf8" />
-              <StatTile label="Sea Trade Value" value={fmt(totalSeaValue)} icon="TrendingUp" accent="#34d399" />
+              <StatTile label="Materials by Sea" value={new Set(seaLanes.map((l) => l.commodity)).size} icon="TrendingUp" accent="#34d399" />
               <StatTile label="Chokepoints Exposed" value={`${exposedCount}/${chokepoints.length}`} icon="TriangleAlert" accent="#f59e0b" />
               <StatTile label="Top Chokepoint" value={topCp ? fmt(topCp.value) : "—"} sub={topCp?.name} icon="Crosshair" accent="#ef4444" />
             </div>
@@ -92,7 +92,7 @@ export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, ed
         ) : (
           <>
             <div className="mb-3 text-[11px] text-[var(--text-dim)]">
-              Ships animate along each tracked sea lane through the chokepoints it transits. Click a chokepoint (on the map or a bar below) to isolate its routes and see the affected shipments, materials and receiving countries. Routing is an estimate from origin/destination geography.
+              Ships animate along each tracked sea lane through the chokepoints it transits. Click a chokepoint (on the map or a bar below) to isolate its routes and see the affected shipments, materials and receiving countries. Routes run from each material&apos;s top producers to the country with the most tracked facilities; routing is an estimate from geography. Chokepoint names and notes are curated.
             </div>
             <div className="mb-3">
               <ChokepointMap lanes={seaLanes} chokepoints={chokepoints} />
@@ -122,7 +122,7 @@ export function GeoRiskView({ geo: allGeo, chokepoints, shipments, materials, ed
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="tabular-nums text-sm font-semibold" style={{ color: c.value > 0 ? barColor : "var(--text-faint)" }}>{fmt(c.value)}</div>
-                        <div className="text-[10px] text-[var(--text-faint)]">{c.value > 0 ? `${Math.round(pct)}% of sea trade` : "not on tracked routes"}</div>
+                        <div className="text-[10px] text-[var(--text-faint)]">{c.value > 0 ? `${Math.round(pct)}% of material routes` : "not on tracked routes"}</div>
                       </div>
                     </button>
                     {open && c.value > 0 && (

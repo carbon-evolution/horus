@@ -1,11 +1,11 @@
 """Raw-materials intelligence: overlay the curated `materials` base with the deep
 fields an analyst needs — strategic importance, global production, shortage
 status, import reliance, recyclability, alternatives, environmental concern,
-export restrictions (linked to the policies dataset) and a price-history series.
-Curated reference facts + deterministic derivations; runs read-only after the
-base materials + policies are loaded."""
-import hashlib
-import re
+export restrictions (linked to the policies dataset). Curated reference facts
+and derivations from the base materials; runs read-only after the base
+materials + policies are loaded. No price history: the old series was
+generated (#96); the current price stays, labelled as a curated, undated
+estimate unless the material row names a priced source."""
 from real_loader import read_dataset
 
 # Per-material reference facts (keyed by lowercased name). Materials absent here
@@ -44,29 +44,8 @@ KNOWN_RESTRICTIONS = {
 RISK_ADD = {"high": 16, "medium": 8, "low": 0}
 
 
-def _seed(*p):
-    return int(hashlib.md5("|".join(p).encode()).hexdigest()[:8], 16)
-
-
 def _clamp(v, lo=5, hi=99):
     return int(max(lo, min(hi, round(v))))
-
-
-def _price_num(price: str) -> float:
-    m = re.search(r"[\d,]+(?:\.\d+)?", price or "")
-    return float(m.group(0).replace(",", "")) if m else 0.0
-
-
-def _price_history(name: str, current: float) -> list[dict]:
-    """12-month back-series ending at the current price (deterministic wobble)."""
-    if current <= 0:
-        return []
-    out = []
-    for m in range(12, 0, -1):
-        delta = (_seed(name, str(m)) % 30 - 15) / 100.0  # +/-15%
-        out.append({"period": f"m-{m}", "value": round(current * (1 + delta * m / 12), 2)})
-    out.append({"period": "now", "value": round(current, 2)})
-    return out
 
 
 def _restrictions(name: str, policies: list[dict]) -> list[dict]:
@@ -103,14 +82,16 @@ def enrich_material(m: dict, policies: list[dict]) -> dict:
         "strategicImportance": strategic,
         "strategicLabel": "critical" if strategic >= 80 else "high" if strategic >= 60 else "moderate",
         "globalProduction": production,
-        "importReliance": top_share,
+        "topProducerShare": top_share,
         "shortageStatus": shortage,
         "recyclability": recyclability,
         "alternatives": alternatives,
         "environmentalConcern": environmental,
         "exportRestrictions": _restrictions(name, policies),
-        "priceHistory": _price_history(name, _price_num(m.get("price", ""))),
+        "priceSource": m.get("priceSource") or "curated estimate, undated",
     })
+    out.pop("priceHistory", None)
+    out.pop("importReliance", None)
     return out
 
 

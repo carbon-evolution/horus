@@ -36,7 +36,16 @@ export function EsgView({ esg }: { esg: EsgProfile[] }) {
   return (
     <div className="space-y-3">
       <PageHeader title="Environmental ESG" subtitle={`${INDUSTRY_LABEL[industry]} · emissions heatmap, water risk and sourcing ethics`} />
-      <Panel title="Scope 1–3 Emissions Heatmap (MtCO2e, TTM)" bodyClassName="overflow-x-auto">
+      {esg.length === 0 && (
+        <Panel title="Scope 1–3 Emissions">
+          <p className="text-sm text-[var(--text-dim)]">No sourced emissions data yet.</p>
+          <p className="mt-1 text-[11px] text-[var(--text-faint)]">
+            The earlier figures had no source and were removed. Rows appear here once they come from a dated source
+            (a company sustainability report or a licensed data export), with the reporting year and source on each row.
+          </p>
+        </Panel>
+      )}
+      {esg.length > 0 && <Panel title="Scope 1–3 Emissions Heatmap (MtCO2e, TTM)" bodyClassName="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-[11px] text-[var(--text-dim)]">
@@ -86,7 +95,7 @@ export function EsgView({ esg }: { esg: EsgProfile[] }) {
           Cell shading is relative to the column maximum. Water risk reflects scarcity exposure at production sites; ethical
           sourcing reflects mineral supply-loop compliance risk.
         </p>
-      </Panel>
+      </Panel>}
     </div>
   );
 }

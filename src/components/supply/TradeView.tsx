@@ -115,7 +115,7 @@ export function TradeView({ sankey, shipments, companySankey, materialLanes }: {
       {materialLanes.length > 0 && (
         <Panel title="Raw Material Shipping Routes" bodyClassName="overflow-x-auto">
           <div className="mb-2 text-[11px] text-[var(--text-dim)]">
-            How each raw material moves from its producing country to a manufacturing hub, and the maritime chokepoints that route transits — the same lanes projected onto the map in Risk → Geopolitical.
+            How each raw material moves from its top producing countries to the country with the most tracked facilities, and the maritime chokepoints that route transits — the same lanes projected onto the map in Risk → Geopolitical. Producer shares come from UN Comtrade where mapped, otherwise curated; no per-route trade value is published.
           </div>
           <table className="w-full text-sm">
             <thead>
@@ -123,7 +123,7 @@ export function TradeView({ sankey, shipments, companySankey, materialLanes }: {
                 <th className="pb-2 pr-4 font-medium">Material</th>
                 <th className="pb-2 pr-4 font-medium">Route</th>
                 <th className="pb-2 pr-4 font-medium">Mode</th>
-                <th className="pb-2 pr-6 text-right font-medium">Est. Value</th>
+                <th className="pb-2 pr-6 text-right font-medium">Producer share</th>
                 <th className="pb-2 pr-4 font-medium">Chokepoints</th>
                 <th className="pb-2 text-right font-medium">Risk</th>
               </tr>
