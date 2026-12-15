@@ -212,8 +212,9 @@ export interface FinancialHistory {
 // Composite per-company risk scores (0-100, higher = more risk); sources/scores.py.
 export interface ScoreTrendPoint { period: string; value: number; }
 export interface Scores {
-  supplierDependency: number; customerDependency: number; esg: number;
-  cyber: number; financial: number | null; geopolitical: number; // financial null = no reported financials (#84)
+  // null = no data for that factor (#84 financials, #92 the rest); overall re-weights over the others
+  supplierDependency: number | null; customerDependency: number | null; esg: number | null;
+  cyber: number | null; financial: number | null; geopolitical: number | null;
   overall: number; band: string;
   trend: ScoreTrendPoint[]; // computed monthly points only (no seeded back-history since #84)
   factors: Record<string, Record<string, number | boolean | string>>;
@@ -231,8 +232,18 @@ export interface CyberCve { id: string; cvss: number; vendor: string; }
 export interface CyberKev { id: string; name: string; }
 export interface CyberBreach { title: string; date: string; }
 export interface Cyber {
-  score: number; band: string;
+  score: number | null; band: string | null; // null = not checked: no NVD vendor or query failed (#92)
   recentCves: CyberCve[]; kevHits: CyberKev[]; breaches: CyberBreach[];
+  vendor?: string | null; checked?: boolean; note?: string | null;
+}
+// THOTH incident record (#92): clustered cyber incidents from news, leak claims and filings.
+export interface CyberIncident {
+  start: string; end: string; headlines: number; leak: number; filing: number; severe: boolean;
+  sample: { date: string; title: string; original?: string | null; url?: string | null; source?: string | null }[];
+}
+export interface CyberPosture {
+  score: number; incidentCount: number; leakClaims: number; filings: number;
+  incidents: CyberIncident[]; thothId: string; exportedAt?: string | null; source: string;
 }
 export interface PatentCategory {
   name: string;
@@ -375,10 +386,16 @@ export interface Chokepoint {
 export interface GeoRisk {
   country: string;
   flag: string;
-  tension: number; // 0-100
+  tension: number | null; // political instability 0-100 = 100 - World Bank WGI political stability (#92)
   role: string;
-  localization: number; // % domestic supplier localization
+  localization?: number | null; // no source: not shown (#92)
   chokepoints: string[];
+  iso3?: string;
+  stabilityScore?: number | null;
+  year?: string | null;
+  tensionSource?: string | null;
+  roleSource?: "curated" | "derived";
+  sites?: number;
 }
 
 // --- Data & Analytics + Monitoring sections ---

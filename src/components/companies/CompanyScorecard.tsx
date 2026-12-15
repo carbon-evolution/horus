@@ -54,7 +54,7 @@ export function CompanyScorecard({ scores }: { scores: Scores }) {
                 {k === "customerDependency" && custEstimated && <span title="no tracked customer edges — neutral estimate"> *</span>}
               </span>
               {scores[k] == null ? (
-                <span className="text-[var(--text-faint)]" title="no reported financials — left out of the overall score">n/a</span>
+                <span className="text-[var(--text-faint)]" title={`${String(scores.factors?.[k]?.note ?? (k === "financial" ? "no reported financials" : "no data"))}; left out of the overall score`}>n/a</span>
               ) : (
                 <span className="font-semibold" style={{ color: riskColor(scores[k]) }}>{scores[k]}</span>
               )}

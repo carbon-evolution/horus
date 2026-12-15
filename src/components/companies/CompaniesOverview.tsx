@@ -52,6 +52,10 @@ export function CompaniesOverview({
   const capLabel = totalCapB >= 1000 ? `$${(totalCapB / 1000).toFixed(1)}T` : `$${totalCapB.toFixed(0)}B`;
   const worst = [...rated].sort((a, b) => b.s!.overall - a.s!.overall)[0];
 
+  // The highest computed sub-score names the main driver (factors without data are skipped).
+  const topFactor = (sc: Scores) =>
+    (([["geopolitical", sc.geopolitical], ["cyber", sc.cyber], ["financial", sc.financial], ["supplier dependency", sc.supplierDependency]] as [string, number | null][])
+      .filter((x) => x[1] != null).sort((x, y) => (y[1] as number) - (x[1] as number))[0]?.[0]) ?? "overall";
   // AI executive summary from the real aggregates.
   const countries = [...new Set(facilities.map((f) => f.country))];
   const topCountry = Object.entries(facilities.reduce<Record<string, number>>((a, f) => ((a[f.country] = (a[f.country] ?? 0) + 1), a), {}))
@@ -60,7 +64,7 @@ export function CompaniesOverview({
   const highAlerts = alerts.filter((a) => a.severity === "high").length;
   const summary =
     `${companies.length} leading ${INDUSTRY_LABEL[industry]} companies tracked with an average supply-chain risk of ${avgRisk}/100. ` +
-    (worst ? `${worst.c.name} carries the highest exposure (band ${worst.s!.band}, ${worst.s!.overall}/100), driven by its ${worst.s!.geopolitical >= worst.s!.cyber ? "geopolitical" : "cyber"} profile. ` : "") +
+    (worst ? `${worst.c.name} carries the highest exposure (band ${worst.s!.band}, ${worst.s!.overall}/100), driven most by its ${topFactor(worst.s!)} score. ` : "") +
     `Manufacturing spans ${countries.length} countries but is ${concentration}% concentrated in ${topCountry?.[0] ?? "—"}, a single-region dependency to watch. ` +
     (highAlerts ? `${highAlerts} high-severity risk event${highAlerts > 1 ? "s are" : " is"} currently active.` : "No high-severity events are active.");
 

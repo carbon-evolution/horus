@@ -5,7 +5,7 @@ disruptions and a derived AI site-risk score. Country/hub facts are curated per
 region; magnitudes are deterministic by facility type. Keyed by facility id."""
 import hashlib
 from real_loader import read_dataset
-from sources.geoutil import COUNTRY_TENSION
+from sources.geoutil import political as wgi_political
 
 # Coarse lat/lng bounding boxes -> country. Ordered specific-first (China last).
 BOXES = [
@@ -67,10 +67,10 @@ def build_facility(f: dict) -> dict:
     country = country_from_coords(f.get("lat", 0), f.get("lng", 0))
     port, airport, energy = LOGISTICS.get(country, LOGISTICS["Global"])
     disaster = DISASTER.get(country, 40)
-    political = COUNTRY_TENSION.get(country, 50)
+    political = wgi_political(country)
     capacity, emp_base, water = TYPE_PROFILE.get(f.get("type", "fab"), TYPE_PROFILE["fab"])
     status_penalty = {"risk": 25, "construction": 8, "planned": 5}.get(f.get("status"), 0)
-    ai_risk = _clamp(disaster * 0.45 + political * 0.35 + status_penalty + _seed(f["id"], "r") % 10)
+    ai_risk = _clamp(disaster * 0.45 + (political if political is not None else 0) * 0.35 + status_penalty + _seed(f["id"], "r") % 10)
     disruptions = []
     if f.get("status") == "risk":
         disruptions.append("Flagged: active disruption signal")

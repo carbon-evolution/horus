@@ -5,7 +5,7 @@ prior stored trend so real history builds up over ingests."""
 from datetime import date
 import entities
 from real_loader import read_dataset
-from sources.geoutil import country_tension
+from sources.geoutil import company_geo, geo_index
 
 SCORE_WEIGHTS = {  # must sum to 1.0
     "geopolitical": 0.22, "supplierDependency": 0.20, "cyber": 0.18,
@@ -36,6 +36,9 @@ def overall_and_band(subs):
 
 
 def _esg_score(esg):
+    """None unless the ESG row cites a source (#92): the fixture rows had none."""
+    if not esg or not esg.get("source"):
+        return None
     total = sum(esg.get(k, 0) or 0 for k in ("scope1", "scope2", "scope3"))
     sourcing = {"low": 25, "medium": 12, "high": 0}.get(esg.get("ethicalSourcing"), 15)
     return _clamp(min(70, total * 1.1) + sourcing, 15, 92)
@@ -44,7 +47,7 @@ def _esg_score(esg):
 def _supplier_dependency(name, edges):
     mine = [e for e in edges if e.get("buyer") == name]
     if not mine:
-        return 45, {"edges": 0}
+        return None, {"edges": 0, "note": "no tracked supplier edges"}
     sole = sum(1 for e in mine if e.get("risk") == "high")
     return _clamp(35 + sole * 15 + max(0, 10 - len(mine)) * 2), {"edges": len(mine), "soleSource": sole}
 
@@ -54,7 +57,7 @@ def _customer_dependency(name, edges):
     Uses the same supplier graph (edges where this company is the supplier)."""
     mine = [e for e in edges if e.get("supplier") == name]
     if not mine:
-        return 45, {"buyers": 0, "estimated": True, "note": "no tracked customer edges"}
+        return None, {"buyers": 0, "note": "no tracked customer edges"}
     buyers = {e.get("buyer") for e in mine}
     concentrated = sum(1 for e in mine if e.get("risk") == "high")
     score = _clamp(35 + concentrated * 15 + max(0, 4 - len(buyers)) * 6)
@@ -65,11 +68,12 @@ def build_scores(ctx):
     cid, name = ctx["id"], ctx["name"]
     supplier, sf = _supplier_dependency(name, ctx.get("edges") or [])
     esg = _esg_score(ctx.get("esg") or {})
-    cyber = _clamp((ctx.get("cyber") or {}).get("score", 40))
+    cs = (ctx.get("cyber") or {}).get("score")
+    cyber = _clamp(cs) if isinstance(cs, (int, float)) else None
     hs = ctx.get("healthScore")
     financial = _clamp(100 - hs) if isinstance(hs, (int, float)) else None   # #84: no invented value
-    geo_base = ctx.get("geoTension") or EXPOSURE_GEO.get(ctx.get("exposure"), 50)
-    geopolitical = _clamp(geo_base)
+    geo_base = ctx.get("geoTension")
+    geopolitical = _clamp(geo_base) if geo_base is not None else None
     customer, cf = _customer_dependency(name, ctx.get("edges") or [])
     subs = {"supplierDependency": supplier, "customerDependency": customer, "esg": esg,
             "cyber": cyber, "financial": financial, "geopolitical": geopolitical}
@@ -80,13 +84,13 @@ def build_scores(ctx):
     # which carried no "computed" flag); one point per month from here on.
     prev = [p for p in prev if p.get("period") != period and p.get("computed")]
     trend = (prev + [{"period": period, "value": overall, "computed": True}])[-12:]
-    esg_total = round(sum((ctx.get("esg") or {}).get(k, 0) or 0 for k in ("scope1", "scope2", "scope3")), 1)
+    esg_total = round(sum((ctx.get("esg") or {}).get(k, 0) or 0 for k in ("scope1", "scope2", "scope3")), 1) if esg is not None else None
     return {**subs, "overall": overall, "band": band, "trend": trend,
             "factors": {"supplierDependency": sf,
                         "customerDependency": cf,
-                        "esg": {"scopeTotal": esg_total},
+                        "esg": {"scopeTotal": esg_total} if esg is not None else {"note": "no sourced ESG data"},
                         "cyber": {"exposure": cyber}, "financial": {"healthScore": hs if hs is not None else "no reported financials"},
-                        "geopolitical": {"base": geo_base}}}
+                        "geopolitical": ctx.get("geoFactors") or {"base": geo_base}}}
 
 
 def run(industry: str = "semiconductor") -> dict:
@@ -96,15 +100,16 @@ def run(industry: str = "semiconductor") -> dict:
     esg_by = {e["company"]: e for e in esg_list}
     cyber = read_dataset(industry, "cyber") or {}
     edges = read_dataset(industry, "supplierEdges") or []
-    geo = read_dataset(industry, "geo") or []
+    idx = geo_index()
+    facilities = read_dataset(industry, "facilities") or []
     prev_scores = read_dataset(industry, "scores") or {}
     out = {}
     for e in entities.load(industry):
         m = meta.get(e["id"], {})
-        _country, gt = country_tension(e["id"], geo)
+        gt, gf = company_geo(e["id"], facilities, idx)
         ctx = {"id": e["id"], "name": e["name"], "healthScore": (health.get(e["id"]) or {}).get("score"),
                "exposure": m.get("exposure"), "esg": esg_by.get(e["name"]),
-               "cyber": cyber.get(e["id"]), "edges": edges, "geoTension": gt,
+               "cyber": cyber.get(e["id"]), "edges": edges, "geoTension": gt, "geoFactors": gf,
                "prevTrend": (prev_scores.get(e["id"]) or {}).get("trend")}
         out[e["id"]] = build_scores(ctx)
     return {"scores": out}

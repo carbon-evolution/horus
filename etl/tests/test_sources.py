@@ -185,43 +185,24 @@ def test_yahoo_facts_build_history_picks_rows_and_skips_missing():
     assert "rnd" not in hist and "acquisitions" not in hist
 
 
-from sources.derive import build_compare_radar, AXES
+from sources.derive import build_compare_radar
 
 
-def test_build_compare_radar_covers_all_companies_keeps_curated_and_composite():
-    companies = [{"id": "tsmc", "name": "TSMC"}, {"id": "nvidia", "name": "NVIDIA"},
-                 {"id": "micron", "name": "Micron"}]
-    curated = [
-        {"entity": "TSMC", "color": "#38bdf8",
-         "axes": [{"axis": a, "value": 50} for a in AXES]},
-        {"entity": "Sector Composite", "color": "#f59e0b",
-         "axes": [{"axis": a, "value": 60} for a in AXES]},
-    ]
-    meta = {"nvidia": {"healthScore": 90, "exposure": "low"}}
-    esg = [{"company": "Micron", "scope1": 1.6, "scope2": 4.4, "scope3": 7.2, "ethicalSourcing": "low"}]
-    out = build_compare_radar(companies, curated, meta, esg)
+def test_compare_radar_uses_scores_only():
+    companies = [{"id": i, "name": i.upper()} for i in ("a", "b", "c", "d", "e", "f", "g", "h")]
+    scores = {"a": {"geopolitical": 20, "financial": 30, "cyber": 40, "esg": None, "supplierDependency": 50},
+              "b": {"geopolitical": 40, "financial": 50, "cyber": 60},
+              "c": {"geopolitical": 60, "financial": None, "cyber": 80},
+              "d": {}}
+    out = build_compare_radar(companies, scores)
+    names = [x["entity"] for x in out["series"]]
+    # best covered: Geopolitical, Cyber (3 each), then Financial / Supplier (tie at 2 vs 1 -> Financial)
+    assert names == ["A", "B", "Sector Composite"] and out["insufficientData"] == ["C", "D", "E", "F", "G", "H"]
+    assert [a["axis"] for a in out["series"][0]["axes"]] == ["Geopolitical", "Financial", "Cyber"]
+    assert "ESG" in out["axesWithoutData"] and "Supplier Dependency" in out["axesWithoutData"]
+    comp = out["series"][-1]["axes"]
+    assert comp[0]["value"] == 30 and build_compare_radar(companies, scores) == out
 
-    names = [s["entity"] for s in out]
-    assert names == ["TSMC", "NVIDIA", "Micron", "Sector Composite"]  # every company + composite
-    # curated entity passed through verbatim
-    assert out[0] is curated[0]
-    # NVIDIA: healthScore 90 -> Financial risk 10; exposure low -> Geopolitical ~35
-    nv = {a["axis"]: a["value"] for a in out[1]["axes"]}
-    assert nv["Financial"] == 10
-    assert 20 <= nv["Geopolitical"] <= 45
-    # every derived value stays in-range
-    for s in out:
-        for a in s["axes"]:
-            assert 0 <= a["value"] <= 100
-
-
-def test_build_compare_radar_is_deterministic():
-    companies = [{"id": "micron", "name": "Micron"}]
-    curated = [{"entity": "Sector Composite", "color": "#f59e0b",
-                "axes": [{"axis": a, "value": 55} for a in AXES]}]
-    a = build_compare_radar(companies, curated, {}, [])
-    b = build_compare_radar(companies, curated, {}, [])
-    assert a == b  # stable across calls (md5 seed, not salted hash())
 
 
 from sources.facility_intel import build_facility, country_from_coords
@@ -306,12 +287,15 @@ def test_overall_and_band_weighted():
     assert abs(sum(SCORE_WEIGHTS.values()) - 1.0) < 1e-6
 
 
-def test_build_scores_flags_customer_estimated():
+def test_build_scores_leaves_unknown_factors_out():
     ctx = {"id": "tsmc", "name": "TSMC", "healthScore": 70, "exposure": "high",
-           "esg": {"scope1": 2.2, "scope2": 8.1, "scope3": 12.4, "ethicalSourcing": "low"},
-           "cyber": {"score": 65}, "edges": [], "geoTension": 82, "prevTrend": []}
+           "esg": {"scope1": 2.2, "scope2": 8.1, "scope3": 12.4, "ethicalSourcing": "low"},   # no source
+           "cyber": {"score": 65}, "edges": [], "geoTension": 17, "prevTrend": []}
     s = build_scores(ctx)
-    assert s["factors"]["customerDependency"]["estimated"] is True
+    assert s["customerDependency"] is None and s["supplierDependency"] is None and s["esg"] is None
+    assert s["geopolitical"] == 17 and s["financial"] == 30 and s["cyber"] == 65
+    assert s["overall"] == overall_and_band({"geopolitical": 17, "financial": 30, "cyber": 65})[0]
+    assert build_scores({**ctx, "esg": {**ctx["esg"], "source": "CDP 2025"}})["esg"] is not None
     assert s["band"] == overall_and_band({k: s[k] for k in SCORE_WEIGHTS})[1]
     assert s["trend"] and s["trend"][-1]["value"] == s["overall"]
 
@@ -1158,3 +1142,62 @@ def test_inventory_days_and_industry_median():
     assert industry_inventory(per) == [{"period": "Q3'26", "value": 60.0, "companies": 3}]   # Q2 has 1 company: dropped
     many = {f"c{i}": {"2026-09-30": 10.0, **({"2026-06-30": 5.0} if i < 5 else {})} for i in range(10)}
     assert [q["period"] for q in industry_inventory(many)] == ["Q3'26"]          # 5 of 10 < 60%
+
+
+from sources import geo_wgi as GW
+
+
+def test_wgi_parse_and_build():
+    body = [{"page": 1}, [{"countryiso3code": "CHN", "country": {"value": "China"}, "date": "2025", "value": 66.0},
+                          {"countryiso3code": "", "country": {"value": "Taiwan, China"}, "date": "2025", "value": 83.1},
+                          {"countryiso3code": "COD", "country": {"value": "Congo"}, "date": "2025", "value": None}]]
+    sc = GW.parse(body)
+    assert sc == {"CHN": (66.0, "2025"), "TWN": (83.1, "2025")}
+    geo = [{"country": "China", "flag": "🇨🇳", "role": "Cell mfg", "tension": 78, "localization": 90, "chokepoints": ["Malacca"]},
+           {"country": "Middle East", "role": "x", "tension": 50}]
+    rows = GW.build(geo, [{"country": "Taiwan"}, {"country": "Taiwan"}], [{"name": "Cobalt", "topProducers": [{"country": "DR Congo", "share": 74}]}], sc)
+    by = {r["country"]: r for r in rows}
+    assert set(by) == {"China", "Taiwan", "DR Congo"}                       # region dropped
+    assert by["China"]["tension"] == 34 and by["China"]["roleSource"] == "curated" and by["China"]["localization"] is None
+    assert by["Taiwan"]["tension"] == 17 and by["Taiwan"]["role"] == "2 mapped sites" and by["Taiwan"]["flag"] == "🇹🇼"
+    assert by["DR Congo"]["tension"] is None and "Cobalt" in by["DR Congo"]["role"]   # not covered: no score
+    assert [r["country"] for r in rows][-1] == "DR Congo"                   # unscored last
+    again = {r["country"]: r for r in GW.build(rows, [], [], sc)}
+    assert again["Taiwan"]["roleSource"] == "derived"                        # a derived role stays derived
+
+
+def test_wgi_fetch_asks_taiwan_alone():
+    calls = []
+    def http(url, key):
+        calls.append(url); return [{}, []]
+    GW.fetch(["CHN", "TWN", "USA"], http=http)
+    assert any("/CHN;USA/" in u for u in calls) and any("/TWN/" in u for u in calls)
+
+
+def test_company_geo_averages_sites_and_hq():
+    from sources.geoutil import company_geo
+    idx = {"Taiwan": {"tension": 17}, "USA": {"tension": 40}, "Japan": {"tension": 12}}
+    fac = [{"companyId": "tsmc", "country": "Taiwan"}, {"companyId": "tsmc", "country": "Taiwan"},
+           {"companyId": "tsmc", "country": "USA"}, {"companyId": "tsmc", "country": "Atlantis"}]
+    v, f = company_geo("tsmc", fac, idx)
+    assert v == round((17 + 17 + 40) / 3) and f["byCountry"] == {"Taiwan": 17, "USA": 40}
+    assert company_geo("nobody", [], idx)[0] is None
+
+
+from sources import thoth_posture as TP
+
+
+def test_thoth_incidents_cluster_filter_and_score():
+    from datetime import date
+    rows = [{"date": "2026-12-08", "title": "LG에너지솔루션 랜섬웨어 공격에 공장 15곳 셧다운", "source_id": "kr-a"},
+            {"date": "2026-12-10", "title": "LG Energy Solution resumes plants after cyberattack", "source_id": "ph-g"},
+            {"date": "2026-12-09", "title": "SK하이닉스, 해킹 막는다…보안 인증 획득", "source_id": "kr-b"},      # defence
+            {"date": "2026-12-09", "title": "[이슈종합] 금융권 해킹·SK하이닉스 실적", "source_id": "kr-c"},        # round-up
+            {"date": "2026-03-01", "title": "Company data leak reported", "source_id": "x"},                 # single, no claim
+            {"date": "2026-02-01", "title": "N0n group claims Samsung on leak site", "source_id": "int-ransomwarelive-api"}]
+    incs = TP.incidents(rows)
+    assert [(i["start"], i["headlines"], i["severe"], i["leak"]) for i in incs] == [
+        ("2026-12-08", 2, True, 0), ("2026-02-01", 1, False, 1)]
+    s = TP.score(incs, date(2026, 12, 15))
+    assert 0 < s < 100 and TP.score([], date(2026, 12, 15)) == 0
+    assert TP.score(incs[:1], date(2026, 12, 15)) > TP.score(incs[:1], date(2027, 6, 1))   # older incidents weigh less
