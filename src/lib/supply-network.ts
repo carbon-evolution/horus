@@ -6,8 +6,7 @@ const RISK_RANK: Record<RiskLevel, number> = { low: 0, medium: 1, high: 2 };
 export interface Counterpart {
   name: string;
   materials: string[];
-  spend: string[];
-  risk?: RiskLevel;        // curated edges only
+  risk?: RiskLevel;        // curated edges only: the supplier's computed risk band (#94)
   tier: number;
   filing?: FilingRelationship;
 }
@@ -17,10 +16,9 @@ export function groupBy(edges: SupplierEdge[], key: "supplier" | "buyer"): Count
   const map = new Map<string, Counterpart>();
   for (const e of edges) {
     const name = e[key];
-    const c = map.get(name) ?? { name, materials: [], spend: [], risk: e.risk, tier: e.tier };
+    const c = map.get(name) ?? { name, materials: [], risk: e.risk ?? undefined, tier: e.tier };
     if (!c.materials.includes(e.material)) c.materials.push(e.material);
-    c.spend.push(e.spend);
-    if (c.risk && RISK_RANK[e.risk] > RISK_RANK[c.risk]) c.risk = e.risk;
+    if (e.risk && (!c.risk || RISK_RANK[e.risk] > RISK_RANK[c.risk])) c.risk = e.risk;
     map.set(name, c);
   }
   return [...map.values()].sort((a, b) => RISK_RANK[b.risk ?? "low"] - RISK_RANK[a.risk ?? "low"]);
@@ -44,7 +42,7 @@ export function mergeCounterparts(curated: Counterpart[], filings: FilingRelatio
       hit.filing ??= f;
       continue;
     }
-    const c: Counterpart = { name: f.counterpart, materials: [], spend: [], tier: 1, filing: f };
+    const c: Counterpart = { name: f.counterpart, materials: [], tier: 1, filing: f };
     byName.set(f.counterpart.toLowerCase(), c);
     extra.push(c);
   }
@@ -57,7 +55,7 @@ export function filingPair(f: FilingRelationship): { supplier: string; buyer: st
   return f.side === "upstream" ? { supplier: f.counterpart, buyer: f.company } : { supplier: f.company, buyer: f.counterpart };
 }
 
-/** Supply Chain Map graph: curated edges (spend-weighted, risk-colored) plus
+/** Supply Chain Map graph: curated edges (one unit each, coloured by the supplier's computed risk) plus
  *  SEC-filing links (#76), which are skipped when the same supplier → buyer pair
  *  is already curated. Tracked companies are "company" nodes; an untracked node
  *  that only ever buys is a "customer", otherwise a "supplier". */
@@ -65,7 +63,6 @@ export function buildSupplyGraph(
   edges: SupplierEdge[],
   filings: FilingRelationship[],
   trackedNames: Iterable<string>,
-  spendNum: (s: string) => number,
 ): GraphData {
   const tracked = new Set([...trackedNames].map((n) => n.toLowerCase()));
   const nodeMap = new Map<string, GraphNode & { supplies: boolean }>();
@@ -80,13 +77,13 @@ export function buildSupplyGraph(
   const pairKey = (s: string, b: string) => `${s.toLowerCase()}→${b.toLowerCase()}`;
   const seen = new Set<string>();
   const links: GraphLink[] = edges.map((e) => {
-    const v = spendNum(e.spend);
+    const v = 1; // no public spend figures (#94): every link weighs the same
     ensure(e.buyer).val += v;
     const s = ensure(e.supplier);
     s.val += v;
     s.supplies = true;
     seen.add(pairKey(e.supplier, e.buyer));
-    return { source: e.supplier, target: e.buyer, value: v, material: e.material, spend: e.spend, tier: e.tier, risk: e.risk, origin: "curated" };
+    return { source: e.supplier, target: e.buyer, value: v, material: e.material, tier: e.tier, risk: e.risk ?? undefined, origin: "curated" };
   });
   for (const f of filings) {
     if (f.side === "partner") continue; // partnerships state no supply direction (#80)

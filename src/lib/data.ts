@@ -131,13 +131,7 @@ const semiconductor: IndustryData = {
   ],
   // Deals come only from filings and deal headlines (ETL sources/deals.py, #86).
   deals: [],
-  suppliers: [
-    { name: "Applied Materials", category: "Equipment", spend: "$15.2B", risk: "medium" },
-    { name: "ASML", category: "Equipment", spend: "$12.8B", risk: "medium" },
-    { name: "Tokyo Electron", category: "Equipment", spend: "$9.7B", risk: "low" },
-    { name: "Shin-Etsu Chemical", category: "Materials", spend: "$7.1B", risk: "low" },
-    { name: "SUMCO", category: "Materials", spend: "$6.3B", risk: "medium" },
-  ],
+  suppliers: [],
   research: [],
   companyMeta: {
     nvidia: { ceo: "Jensen Huang", hq: "Santa Clara, USA", employees: "29,600", founded: "1993", description: "Designs GPUs and accelerated-computing platforms powering AI, gaming, and datacenters.", healthScore: 94, exposure: "medium", segments: [{ name: "Data Center", share: 78 }, { name: "Gaming", share: 17 }, { name: "Pro Viz / Auto", share: 5 }] },
@@ -263,13 +257,7 @@ const ai: IndustryData = {
   ],
   // Deals come only from filings and deal headlines (ETL sources/deals.py, #86).
   deals: [],
-  suppliers: [
-    { name: "NVIDIA", category: "Accelerators", spend: "$28.4B", risk: "high" },
-    { name: "TSMC", category: "Foundry", spend: "$14.2B", risk: "medium" },
-    { name: "SK hynix", category: "HBM Memory", spend: "$9.1B", risk: "medium" },
-    { name: "Dell", category: "Systems", spend: "$6.7B", risk: "low" },
-    { name: "Vertiv", category: "Cooling/Power", spend: "$4.3B", risk: "low" },
-  ],
+  suppliers: [],
   research: [],
 };
 
@@ -387,13 +375,7 @@ const battery: IndustryData = {
   ],
   // Deals come only from filings and deal headlines (ETL sources/deals.py, #86).
   deals: [],
-  suppliers: [
-    { name: "Ganfeng Lithium", category: "Lithium", spend: "$8.9B", risk: "high" },
-    { name: "Glencore", category: "Cobalt/Nickel", spend: "$7.2B", risk: "high" },
-    { name: "Albemarle", category: "Lithium", spend: "$5.4B", risk: "medium" },
-    { name: "Umicore", category: "Cathode", spend: "$4.1B", risk: "medium" },
-    { name: "POSCO Future M", category: "Anode/Cathode", spend: "$3.6B", risk: "low" },
-  ],
+  suppliers: [],
   research: [],
 };
 

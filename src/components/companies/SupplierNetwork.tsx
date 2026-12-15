@@ -44,7 +44,7 @@ function NodeCard({ c, align }: { c: Counterpart; align: "left" | "right" }) {
         <div className="truncate text-[10px] text-[var(--text-faint)]">
           {c.materials.length > 0 && (
             <>
-              {c.materials.slice(0, 2).join(", ")}{c.materials.length > 2 ? ` +${c.materials.length - 2}` : ""} · {c.spend[0]}{c.spend.length > 1 ? ` +${c.spend.length - 1}` : ""}
+              {c.materials.slice(0, 2).join(", ")}{c.materials.length > 2 ? ` +${c.materials.length - 2}` : ""}
               {c.filing && " · "}
             </>
           )}
