@@ -129,13 +129,8 @@ const semiconductor: IndustryData = {
     { company: "TI", revenue: 17, profit: 6, rnd: 1.9, capex: 5 },
     { company: "Infineon", revenue: 16, profit: 3, rnd: 2.0, capex: 3 },
   ],
-  deals: [
-    { date: "May 20, 2024", parties: "TSMC ↔ Bosch", type: "Manufacturing Agreement", value: "$5.0B", description: "Long-term chip supply agreement" },
-    { date: "May 18, 2024", parties: "Samsung ↔ Tesla", type: "Supply Agreement", value: "$16.5B", description: "AI chip supply for Tesla vehicles" },
-    { date: "May 15, 2024", parties: "SK hynix ↔ NVIDIA", type: "Memory Supply", value: "$3.2B", description: "HBM memory supply agreement" },
-    { date: "May 10, 2024", parties: "ASML ↔ Intel", type: "Equipment Supply", value: "$2.1B", description: "EUV lithography systems" },
-    { date: "May 08, 2024", parties: "LG Energy ↔ GM", type: "Joint Venture", value: "$2.3B", description: "Battery cell manufacturing JV" },
-  ],
+  // Deals come only from filings and deal headlines (ETL sources/deals.py, #86).
+  deals: [],
   suppliers: [
     { name: "Applied Materials", category: "Equipment", spend: "$15.2B", risk: "medium" },
     { name: "ASML", category: "Equipment", spend: "$12.8B", risk: "medium" },
@@ -272,13 +267,8 @@ const ai: IndustryData = {
     { company: "AMD", revenue: 25, profit: 4, rnd: 6.1, capex: 0.7 },
     { company: "Oracle", revenue: 53, profit: 10, rnd: 8.9, capex: 7 },
   ],
-  deals: [
-    { date: "May 22, 2024", parties: "Microsoft ↔ OpenAI", type: "Partnership", value: "$10.0B", description: "Multi-year Azure compute + investment" },
-    { date: "May 19, 2024", parties: "Amazon ↔ Anthropic", type: "Investment", value: "$4.0B", description: "Strategic AI investment + Trainium" },
-    { date: "May 14, 2024", parties: "CoreWeave ↔ NVIDIA", type: "Supply Agreement", value: "$3.5B", description: "GPU capacity commitment" },
-    { date: "May 09, 2024", parties: "Oracle ↔ xAI", type: "Cloud Agreement", value: "$2.0B", description: "Grok training cluster" },
-    { date: "May 05, 2024", parties: "Meta ↔ Scale AI", type: "Investment", value: "$1.5B", description: "Data labeling partnership" },
-  ],
+  // Deals come only from filings and deal headlines (ETL sources/deals.py, #86).
+  deals: [],
   suppliers: [
     { name: "NVIDIA", category: "Accelerators", spend: "$28.4B", risk: "high" },
     { name: "TSMC", category: "Foundry", spend: "$14.2B", risk: "medium" },
@@ -407,13 +397,8 @@ const battery: IndustryData = {
     { company: "Panasonic", revenue: 63, profit: 3, rnd: 2.1, capex: 4 },
     { company: "Samsung SDI", revenue: 18, profit: 1.2, rnd: 0.8, capex: 3 },
   ],
-  deals: [
-    { date: "May 21, 2024", parties: "LG Energy ↔ GM", type: "Joint Venture", value: "$2.3B", description: "Ultium cell manufacturing JV" },
-    { date: "May 17, 2024", parties: "CATL ↔ Ford", type: "Licensing", value: "$3.5B", description: "LFP battery tech licensing" },
-    { date: "May 12, 2024", parties: "Tesla ↔ Panasonic", type: "Supply Agreement", value: "$4.1B", description: "4680 cell supply" },
-    { date: "May 07, 2024", parties: "BYD ↔ Toyota", type: "Partnership", value: "$1.8B", description: "EV platform co-development" },
-    { date: "May 03, 2024", parties: "SK On ↔ Hyundai", type: "Joint Venture", value: "$2.0B", description: "US cell plant JV" },
-  ],
+  // Deals come only from filings and deal headlines (ETL sources/deals.py, #86).
+  deals: [],
   suppliers: [
     { name: "Ganfeng Lithium", category: "Lithium", spend: "$8.9B", risk: "high" },
     { name: "Glencore", category: "Cobalt/Nickel", spend: "$7.2B", risk: "high" },

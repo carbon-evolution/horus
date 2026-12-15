@@ -9,6 +9,7 @@ import {
   type Company,
   type CompanyMeta,
   type FinancialHealth,
+  type Deal,
   type FinancialCheck,
   type Facility,
   type FinancialTTMPoint,
@@ -25,6 +26,7 @@ import { Panel } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { NewsFeed } from "@/components/dashboard/NewsFeed";
+import { DealsTable } from "@/components/dashboard/DealsTable";
 import { CompanyLink } from "@/components/ui/CompanyLink";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { CompanyScorecard } from "./CompanyScorecard";
@@ -49,6 +51,7 @@ export function CompanyProfile({
   companyNews = [],
   health = null,
   check = null,
+  deals = [],
 }: {
   id: string;
   company: Company;
@@ -67,6 +70,7 @@ export function CompanyProfile({
   companyNews?: NewsItem[];
   health?: FinancialHealth | null;
   check?: FinancialCheck | null;
+  deals?: Deal[];
 }) {
   const industry = useIndustry();
   const [allNewsShown, setAllNewsShown] = useState(false);
@@ -225,6 +229,16 @@ export function CompanyProfile({
           Not cross-checked: no machine-readable government filing is available to us for this listing (e.g. China CNINFO, Japan EDINET, EU issuers); figures are Yahoo Finance&apos;s.
         </p>
       )}
+
+      <Panel title={`Deals & Agreements (${deals.length}) · last 12 months`} bodyClassName="overflow-x-auto">
+        {deals.length ? (
+          <DealsTable deals={deals} />
+        ) : (
+          <p className="text-sm text-[var(--text-faint)]">
+            No deals or material agreements in {company.name}&apos;s filings or deal headlines in the last 12 months.
+          </p>
+        )}
+      </Panel>
 
       {/* annual FY performance + historical spending — parsed from SEC XBRL / Yahoo filings */}
       {(perfSeries.length > 0 || spendSeries.length > 0) && (

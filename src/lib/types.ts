@@ -88,12 +88,20 @@ export interface FinancialSeriesPoint {
   source?: string;
 }
 
+/** A deal from evidence (#86): a filing, or a headline that states it. */
 export interface Deal {
-  date: string;
-  parties: string;
+  date: string; // YYYY-MM-DD
+  parties: string; // "A ↔ B", or "A" when the counterparty isn't named
   type: string;
-  value: string;
+  value: string; // "$35.0B" or "Undisclosed"
   description: string;
+  companyId?: string;
+  company?: string;
+  counterparty?: string | null;
+  valueUsd?: number | null;
+  source?: string; // "SEC 8-K Item 1.01", "DART major-event report", "News · Reuters"…
+  url?: string | null;
+  evidence?: "filing" | "news";
 }
 
 export interface Supplier {

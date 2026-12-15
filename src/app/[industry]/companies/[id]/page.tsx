@@ -19,8 +19,9 @@ import {
   getCompanyNews,
   getFinancialHealth,
   getFinancialCheck,
+  getDeals,
 } from "@/lib/provider";
-import type { Industry } from "@/lib/types";
+import { INDUSTRIES, type Industry } from "@/lib/types";
 
 export default async function Page({ params }: { params: Promise<{ industry: Industry; id: string }> }) {
   const { industry, id } = await params;
@@ -33,7 +34,7 @@ export default async function Page({ params }: { params: Promise<{ industry: Ind
     if (!home) notFound();
     return <CompanyNotTracked id={id} industry={industry} home={home.industry} name={home.company.name} />;
   }
-  const [meta, ttm, facilities, news, patents, holdings, filings, history, scores, summary, supplierEdges, filingRelationships, companyNews, health, check] = await Promise.all([
+  const [meta, ttm, facilities, news, patents, holdings, filings, history, scores, summary, supplierEdges, filingRelationships, companyNews, health, check, allDeals] = await Promise.all([
     getCompanyMeta(industry, id),
     getFinancialsTTM(industry, id),
     getFacilities(industry),
@@ -49,7 +50,11 @@ export default async function Page({ params }: { params: Promise<{ industry: Ind
     getCompanyNews(industry, id),
     getFinancialHealth(industry, id),
     getFinancialCheck(industry, id),
+    Promise.all(INDUSTRIES.map((i) => getDeals(i))),
   ]);
+  // This company's deals, plus deals in any industry that name it as the counterparty (#86).
+  const deals = allDeals.flat().filter((d) => d.companyId === id || d.counterparty === company.name)
+    .sort((a, b) => b.date.localeCompare(a.date));
   return (
     <CompanyProfile
       id={id}
@@ -69,6 +74,7 @@ export default async function Page({ params }: { params: Promise<{ industry: Ind
       companyNews={companyNews}
       health={health}
       check={check}
+      deals={deals}
     />
   );
 }
