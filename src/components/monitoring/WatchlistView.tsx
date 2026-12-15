@@ -49,7 +49,7 @@ export function WatchlistView({ companies, metas }: { companies: Company[]; meta
           <span className="w-20 text-right text-sm tabular-nums" style={{ color: c.changeYtd >= 0 ? "var(--pos)" : "var(--neg)" }}>
             {c.changeYtd === 0 ? "—" : `${c.changeYtd > 0 ? "+" : ""}${c.changeYtd.toFixed(1)}%`}
           </span>
-          <RiskBadge level={m.exposure} />
+          {m?.exposure ? <RiskBadge level={m.exposure} /> : <span className="w-14 text-right text-xs text-[var(--text-faint)]">—</span>}
         </div>
       </li>
     );

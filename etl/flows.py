@@ -23,7 +23,8 @@ INDUSTRIES = ["semiconductor", "ai", "battery"]
 # nvd appends CVE alerts onto the `alerts` stream that sec.py writes first.
 # Semiconductor is the fully-instrumented universe; ai/battery run the subset
 # that generalises cleanly (yahoo merges real onto curated, sec/fedreg are
-# US-gov, gdelt is name-based). patentsview/wikidata stay semi-only (key-gated /
+# US-gov, gdelt is name-based). patentsview stays semi-only (key-gated); wikidata runs for every industry
+# since #82 (verified QIDs, facts only) — was semi-only (
 # would overwrite curated private meta); comtrade runs for ALL industries since
 # 2026-07-07 (per-industry HS material maps -> real sankey + shipments).
 def sources_for(industry: str):
@@ -34,7 +35,7 @@ def sources_for(industry: str):
     if industry == "semiconductor":
         return [patentsview, yahoo, wikidata, comtrade, gdelt, gdelt_relationships, company_news, sec, sec_facts, yahoo_facts,
                 opendart, nvd, fedreg, holdings, *common_tail, derive]
-    return [yahoo, comtrade, gdelt, gdelt_relationships, company_news, sec, sec_facts, yahoo_facts, opendart, fedreg, holdings, *common_tail, derive]
+    return [yahoo, wikidata, comtrade, gdelt, gdelt_relationships, company_news, sec, sec_facts, yahoo_facts, opendart, fedreg, holdings, *common_tail, derive]
 
 
 @task(retries=1, retry_delay_seconds=2)

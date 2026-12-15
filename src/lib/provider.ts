@@ -108,29 +108,11 @@ export async function getIndustryBundle(i: Industry): Promise<Pick<IndustryData,
   return { kpis, companies, facilities, news, radar, sankey, financials, deals, suppliers, research };
 }
 
-// --- Derivations (identical logic to fixtures.ts, async inputs) ---
-function hash(s: string): number {
-  let h = 0;
-  for (let idx = 0; idx < s.length; idx++) h = (h * 31 + s.charCodeAt(idx)) | 0;
-  return Math.abs(h);
-}
-const DEFAULT_EXPOSURE = ["low", "medium", "high"] as const;
-
+// --- Derivations ---
 export async function getCompanyMeta(i: Industry, id: string): Promise<CompanyMeta> {
+  // Facts only (#82): a company without a profile shows its fields as missing.
   const map = await ds<Record<string, CompanyMeta>>(i, "companyMeta", {});
-  if (map[id]) return map[id];
-  const c = await getCompany(i, id);
-  const name = c?.name ?? id;
-  const h = hash(id);
-  return {
-    ceo: "—", hq: "—", employees: `${20 + (h % 200)}k`, founded: `${1970 + (h % 45)}`,
-    description: `${name} is a tracked ${i} company.`,
-    healthScore: 50 + ((c?.changeYtd ?? 0) > 0 ? 20 : 5) + (h % 20),
-    exposure: DEFAULT_EXPOSURE[h % 3],
-    segments: [
-      { name: "Core", share: 60 }, { name: "Adjacent", share: 25 }, { name: "Other", share: 15 },
-    ],
-  };
+  return map[id] ?? {};
 }
 
 const PERIODS = ["Q3'23", "Q4'23", "Q1'24", "Q2'24", "Q3'24", "Q4'24"];

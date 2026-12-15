@@ -34,22 +34,74 @@ def test_normalize_financial():
                  "rnd": 8.67, "capex": 3.2}
 
 
-from sources.wikidata import build_meta
+from sources.wikidata import facts_from, merge_profile, profile_from_info
 
 
-def test_build_meta_merges_facts_and_derived():
-    facts = {"ceo": "Jensen Huang", "hq": "Santa Clara", "founded": "1993", "employees": "29,600"}
-    company = {"id": "nvidia", "name": "NVIDIA", "changeYtd": 24.5}
-    m = build_meta(facts, company, "semiconductor")
-    assert m["ceo"] == "Jensen Huang" and m["founded"] == "1993"
-    assert 0 <= m["healthScore"] <= 100
-    assert m["exposure"] in ("low", "medium", "high")
-    assert sum(s["share"] for s in m["segments"]) == 100
+def _b(**kv):
+    """A SPARQL binding; item given as a QID."""
+    out = {"item": {"value": f"http://www.wikidata.org/entity/{kv.pop('item')}"}}
+    out.update({k: {"value": v} for k, v in kv.items()})
+    return out
 
 
-def test_build_meta_handles_missing_facts():
-    m = build_meta({}, {"id": "x", "name": "X", "changeYtd": -2}, "semiconductor")
-    assert m["ceo"] == "—" and m["hq"] == "—"
+def test_wikidata_facts_pick_current_ceo_and_latest_dated_employees():
+    facts = [_b(item="Q1", desc="american multinational technology company", hqLabel="Santa Clara",
+                countryLabel="United States", founded="+1993-04-05T00:00:00Z", website="https://nvidia.com")]
+    ceos = [_b(item="Q1", ceoLabel="Old Boss", start="+1990-01-01T00:00:00Z"),
+            _b(item="Q1", ceoLabel="Jensen Huang", start="+1993-04-05T00:00:00Z"),
+            _b(item="Q2", ceoLabel="Q12345")]                                     # unlabelled: skipped
+    emps = [_b(item="Q1", n="26196", date="+2023-01-29T00:00:00Z"),
+            _b(item="Q1", n="36000", date="+2025-01-26T00:00:00Z"),
+            _b(item="Q1", n="999")]                                               # undated: loses to dated
+    f = facts_from(facts, ceos, emps)["Q1"]
+    assert f["description"] == "American multinational technology company"
+    assert f["hq"] == "Santa Clara, United States" and f["country"] == "United States"
+    assert f["founded"] == "1993" and f["website"] == "https://nvidia.com"
+    assert f["ceo"] == "Jensen Huang" and f["ceoSince"] == "1993-04-05"
+    assert f["employees"] == "36,000" and f["employeesAsOf"] == "2025-01-26"
+    assert "ceo" not in facts_from([], ceos, []).get("Q2", {})                  # Q-id label never shown
+
+
+def test_yahoo_profile_picks_current_ceos_and_cleans_names():
+    info = {"companyOfficers": [
+                {"name": "Mr. Tae-Moon  Roh Ph.D.", "title": "President, CEO & Executive Director"},
+                {"name": "Mr. Young-Hyun  Jun", "title": "Vice Chairman & CEO"},
+                {"name": "Mr. Pushkar  Ranade Ph.D.", "title": "CTO & Chief of Staff to the CEO"}],
+            "fullTimeEmployees": 81100, "city": "Suwon-si", "country": "South Korea",
+            "longBusinessSummary": "Makes chips. Also phones. And TVs."}
+    p = profile_from_info(info)
+    assert p["ceo"] == "Tae-Moon Roh & Young-Hyun Jun"
+    assert p["employees"] == "81,100" and p["hq"] == "Suwon-si, South Korea"
+    assert p["summary"] == "Makes chips. Also phones. And TVs."
+    long = profile_from_info({"longBusinessSummary": "word " * 200})["summary"]
+    assert long.endswith("…") and len(long) <= 401 and "  " not in long
+    amzn = profile_from_info({"companyOfficers": [
+        {"name": "Mr. Andrew R. Jassy", "title": "President, CEO & Director"},
+        {"name": "Mr. Douglas J. Herrington", "title": "Chief Executive Officer of Worldwide Amazon Stores"},
+        {"name": "Mr. Judson B. Althoff", "title": "Executive VP & CEO of Commercial Business"}]})
+    assert amzn["ceo"] == "Andrew R. Jassy" and "ceoTitle" not in amzn
+    catl = profile_from_info({"companyOfficers": [
+        {"name": "Mr. Yuqun  Zeng", "title": "Executive Co-Chairman & GM"},
+        {"name": "Mr. Shu  Zheng", "title": "CFO & Accounting Supervisor"}]})
+    assert catl == {"ceo": "Yuqun Zeng", "ceoTitle": "Executive Co-Chairman & GM"}
+    calb = profile_from_info({"companyOfficers": [
+        {"name": "Mr. He  Fan", "title": "Vice General Manager"},
+        {"name": "Mr. Ying  Dai", "title": "Executive Director, Deputy GM & Joint Company Secretary"},
+        {"name": "Ms. Jingyu  Liu", "title": "Executive Chairwoman & President"}]})
+    assert calb["ceo"] == "Jingyu Liu"
+
+
+def test_merge_profile_prefers_yahoo_and_never_invents():
+    wd = {"ceo": "Michelle Johnston Holthaus", "ceoSince": "2024-12-01", "founded": "1968",
+          "description": "American company", "employees": "121,100", "employeesAsOf": "2021-01-01"}
+    m = merge_profile(wd, {"ceo": "Lip-Bu Tan", "employees": "81,100"}, "Q248", "2026-12-15")
+    assert m["ceo"] == "Lip-Bu Tan" and "ceoSince" not in m
+    assert m["employees"] == "81,100" and m["employeesAsOf"] == "2026-12-15"
+    assert m["founded"] == "1968" and m["sources"]["founded"] == "Wikidata"
+    assert m["source"] == "Wikidata + Yahoo Finance"
+    for k in ("healthScore", "exposure", "segments"):
+        assert k not in m
+    assert merge_profile({}, {}, None, "2026-12-15")["note"] == "No public profile found"
 
 
 from sources.sec_facts import build_history, _series

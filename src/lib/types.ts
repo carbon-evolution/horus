@@ -113,15 +113,27 @@ export interface CompanySegment {
   name: string;
   share: number; // % of revenue
 }
+/** Company details (#82): only facts with a source; any field may be missing. */
 export interface CompanyMeta {
-  ceo: string;
-  hq: string;
-  employees: string;
-  founded: string;
-  description: string;
-  healthScore: number; // 0-100 operational health
-  exposure: RiskLevel; // supply-chain exposure
-  segments: CompanySegment[];
+  ceo?: string;
+  ceoTitle?: string; // set when the top executive's title is not "CEO" (e.g. Chairman & GM)
+  ceoSince?: string; // YYYY-MM-DD
+  hq?: string;
+  country?: string;
+  employees?: string;
+  employeesAsOf?: string; // YYYY-MM-DD
+  founded?: string;
+  description?: string;
+  summary?: string; // business summary (Yahoo Finance profile)
+  website?: string;
+  qid?: string | null; // Wikidata item
+  source?: string | null; // e.g. "Wikidata + Yahoo Finance"
+  sources?: Record<string, string>; // field -> source
+  retrieved?: string; // YYYY-MM-DD
+  note?: string;
+  healthScore?: number; // 0-100, only from real financials
+  exposure?: RiskLevel; // supply-chain exposure, only when assessed
+  segments?: CompanySegment[]; // only from reported segment revenue
 }
 export interface FinancialTTMPoint {
   period: string; // e.g. "Q1'24"

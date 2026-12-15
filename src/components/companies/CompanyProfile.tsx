@@ -129,10 +129,12 @@ export function CompanyProfile({
               <Link href={`/${industry}/companies`} className="text-xs text-[var(--accent)] hover:underline">← Companies</Link>
             </div>
             <h1 className="mt-1 text-xl font-bold">{company.name}</h1>
-            <p className="max-w-2xl text-xs text-[var(--text-dim)]">{m.description}</p>
+            {m.description && <p className="max-w-2xl text-xs text-[var(--text-dim)]">{m.description}</p>}
+            {m.summary && <p className="mt-1 max-w-3xl text-xs text-[var(--text-faint)]">{m.summary}</p>}
+            <MetaSource m={m} />
           </div>
         </div>
-        <RiskBadge level={m.exposure} label={`Supply Exposure: ${m.exposure}`} />
+        {m.exposure && <RiskBadge level={m.exposure} label={`Supply Exposure: ${m.exposure}`} />}
       </div>
 
       {/* AI executive summary */}
@@ -150,10 +152,12 @@ export function CompanyProfile({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <StatTile label="Market Cap" value={company.marketCap} icon="DollarSign" />
         <StatTile label="Ticker" value={company.ticker} icon="Hash" accent="#a78bfa" />
-        <StatTile label="CEO" value={m.ceo} icon="User" accent="#22d3ee" />
-        <StatTile label="Headquarters" value={m.hq} icon="MapPin" accent="#34d399" />
-        <StatTile label="Employees" value={m.employees} icon="Users" accent="#f59e0b" />
-        <StatTile label="Founded" value={m.founded} icon="Calendar" accent="#f472b6" />
+        <StatTile label={m.ceoTitle ? "Top executive" : "CEO"} value={m.ceo ?? "—"} icon="User" accent="#22d3ee"
+          sub={m.ceoTitle ?? (m.ceoSince ? `since ${m.ceoSince}` : m.ceo ? undefined : "not reported")} />
+        <StatTile label="Headquarters" value={m.hq ?? "—"} icon="MapPin" accent="#34d399" />
+        <StatTile label="Employees" value={m.employees ?? "—"} icon="Users" accent="#f59e0b"
+          sub={m.employeesAsOf ? `as of ${m.employeesAsOf}` : m.employees ? undefined : "not reported"} />
+        <StatTile label="Founded" value={m.founded ?? "—"} icon="Calendar" accent="#f472b6" />
       </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
@@ -179,23 +183,29 @@ export function CompanyProfile({
         {/* segments */}
         <Panel title="Revenue by Segment">
           <div className="space-y-3">
-            {m.segments.map((s) => (
-              <div key={s.name}>
-                <div className="mb-1 flex justify-between text-xs">
-                  <span>{s.name}</span>
-                  <span className="text-[var(--text-dim)]">{s.share}%</span>
+            {m.segments?.length ? (
+              m.segments.map((s) => (
+                <div key={s.name}>
+                  <div className="mb-1 flex justify-between text-xs">
+                    <span>{s.name}</span>
+                    <span className="text-[var(--text-dim)]">{s.share}%</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-[var(--panel-2)]">
+                    <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${s.share}%` }} />
+                  </div>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-[var(--panel-2)]">
-                  <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${s.share}%` }} />
-                </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="text-xs text-[var(--text-faint)]">Segment revenue is not in our sources for this company yet.</p>
+            )}
+            {typeof m.healthScore === "number" && (
             <div className="mt-4 flex items-center justify-between border-t border-[var(--panel-border)] pt-3 text-xs">
-              <span className="text-[var(--text-dim)]">Operational Health</span>
+              <span className="text-[var(--text-dim)]">Financial Health</span>
               <span className="font-semibold" style={{ color: m.healthScore >= 80 ? "var(--risk-low)" : m.healthScore >= 60 ? "var(--risk-med)" : "var(--risk-high)" }}>
                 {m.healthScore}/100
               </span>
             </div>
+            )}
           </div>
         </Panel>
       </div>
@@ -387,5 +397,24 @@ export function CompanyProfile({
         </Panel>
       </div>
     </div>
+  );
+}
+
+/** Where the company details came from, with retrieval date (#82). */
+function MetaSource({ m }: { m: CompanyMeta }) {
+  if (!m.source) return <p className="mt-1 text-[10px] text-[var(--text-faint)]">{m.note ?? "No public company profile found."}</p>;
+  return (
+    <p className="mt-1 text-[10px] text-[var(--text-faint)]">
+      Company details: {m.source}
+      {m.qid && (
+        <>
+          {" "}(<a href={`https://www.wikidata.org/wiki/${m.qid}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{m.qid}</a>)
+        </>
+      )}
+      {m.retrieved && <> · retrieved {m.retrieved}</>}
+      {m.website && safeHref(m.website) && (
+        <> · <a href={safeHref(m.website)!} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">{m.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></>
+      )}
+    </p>
   );
 }
