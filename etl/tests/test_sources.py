@@ -1330,3 +1330,19 @@ def test_wto_eping_normalize_and_merge():
     assert r["date"] == "2026-12-10" and r["commentDeadline"] == "2027-02-08" and r["hsCodes"] == ["850710"]
     assert r["matched"] == "8507" and r["url"] == "https://epingalert.org/en/Search?viewData=G/TBT/N/BRA/458/Add.4"
     assert rows[1]["url"] is None and rows[1]["member"] == "—"
+
+
+def test_sec_edges_verify_statuses():
+    from sources import sec_edges as S
+    hit = {"filer": "NVIDIA", "names": "SK hynix", "form": "10-K", "date": "2026-02-25", "url": "u"}
+    calls = []
+
+    def look(f, o):
+        calls.append((f, o))
+        return hit if (f, o) == ("NVIDIA", "SK hynix") else None
+    assert S.verify({"supplier": "SK hynix", "buyer": "NVIDIA"}, look) == {"status": "named in filing", "evidence": [hit]}
+    assert calls == [("NVIDIA", "SK hynix")]                    # only SEC filers are searched
+    assert S.verify({"supplier": "TSMC", "buyer": "Apple"}, lambda f, o: None)["status"] == "not named in filings"
+    assert S.verify({"supplier": "Ganfeng Lithium", "buyer": "CATL"}, look)["status"] == "no SEC filer"
+    assert S.verify({"supplier": "TSMC", "buyer": "Apple"}, lambda f, o: "error")["status"] == "check failed"
+    assert S._q("TSMC") == '"TSMC" OR "Taiwan Semiconductor Manufacturing"'

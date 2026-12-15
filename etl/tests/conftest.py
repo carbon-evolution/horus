@@ -28,6 +28,16 @@ if not _base.endswith("_test"):
         raise SystemExit(f"could not create the test database {_test_db!r}: {exc}") from exc
     os.environ["DATABASE_URL"] = _base.rsplit("/", 1)[0] + "/" + _test_db
 
+# Same for Redis: warm.run() in the tests would otherwise copy the test
+# database's fixtures over the live scr:* keys the app reads (#110). Use
+# logical database 15 on the same server.
+TEST_REDIS_DB = 15
+_redis = os.environ.get("REDIS_URL", "").strip()
+if _redis:
+    from urllib.parse import urlsplit, urlunsplit  # noqa: E402
+    _u = urlsplit(_redis)
+    os.environ["REDIS_URL"] = urlunsplit((_u.scheme, _u.netloc, f"/{TEST_REDIS_DB}", _u.query, _u.fragment))
+
 import pytest  # noqa: E402
 import migrate  # noqa: E402
 from config import pg  # noqa: E402

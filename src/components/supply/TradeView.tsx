@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useIndustry } from "@/lib/industry-context";
-import { INDUSTRY_LABEL, type ShipMode, type SankeyData, type TradeShipment, type UsTradeCountry } from "@/lib/types";
+import { INDUSTRY_LABEL, type ShipMode, type SankeyData, type TradeShipment, type UsTradeCountry, type SupplierEdge } from "@/lib/types";
+import { safeHref } from "@/lib/safe-href";
 import { chokepointsForLane } from "@/lib/maritime";
 import { sankeyRoles } from "@/lib/sankey-roles";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -35,7 +36,49 @@ function tradeStats(sankey: SankeyData, shipments: TradeShipment[]) {
   return { materialCount, topDep, highRisk, lanes: shipments.length };
 }
 
-export function TradeView({ sankey, shipments, companySankey, materialLanes, usTrade = [] }: { sankey: SankeyData; shipments: TradeShipment[]; companySankey: SankeyData; materialLanes: TradeShipment[]; usTrade?: UsTradeCountry[] }) {
+const EDGE_STATUS: Record<string, { label: string; color: string }> = {
+  "named in filing": { label: "Named in filing", color: "var(--pos)" },
+  "not named in filings": { label: "Not named in filings", color: "var(--risk-medium, #f59e0b)" },
+  "no SEC filer": { label: "No SEC filer", color: "var(--text-faint)" },
+  "check failed": { label: "Check failed", color: "var(--text-faint)" },
+};
+
+// Which curated company links an annual report confirms (#110).
+function EdgeEvidenceList({ edges }: { edges: SupplierEdge[] }) {
+  if (!edges.length) return null;
+  const named = edges.filter((e) => e.verification?.status === "named in filing").length;
+  return (
+    <div className="mt-3">
+      <div className="mb-1 text-[11px] text-[var(--text-dim)]">
+        Links are curated. {named} of {edges.length} are named in a 10-K / 20-F of one of the two companies (SEC EDGAR full-text search); a mention confirms the companies deal with each other, not the volume.
+      </div>
+      <table className="w-full text-[12px]">
+        <tbody>
+          {edges.map((e, i) => {
+            const v = e.verification;
+            const st = EDGE_STATUS[v?.status ?? ""] ?? { label: "Not checked", color: "var(--text-faint)" };
+            return (
+              <tr key={i} className="border-t border-[var(--panel-border)]">
+                <td className="py-1 pr-3">{e.supplier} <span className="text-[var(--text-faint)]">→</span> {e.buyer}</td>
+                <td className="py-1 pr-3 text-[var(--text-dim)]">{e.material}</td>
+                <td className="py-1 pr-3 whitespace-nowrap" style={{ color: st.color }}>{st.label}</td>
+                <td className="py-1 text-[var(--text-dim)]">
+                  {(v?.evidence ?? []).map((ev) => {
+                    const href = safeHref(ev.url);
+                    const label = `${ev.filer} ${ev.form} ${ev.date}`;
+                    return <span key={ev.url} className="mr-2 whitespace-nowrap">{href ? <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{label}</a> : label}</span>;
+                  })}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function TradeView({ sankey, shipments, companySankey, materialLanes, usTrade = [], edges = [] }: { sankey: SankeyData; shipments: TradeShipment[]; companySankey: SankeyData; materialLanes: TradeShipment[]; usTrade?: UsTradeCountry[]; edges?: SupplierEdge[] }) {
   const industry = useIndustry();
   const stats = tradeStats(sankey, shipments);
   const [flowTab, setFlowTab] = useState<"country" | "company">("country");
@@ -72,6 +115,7 @@ export function TradeView({ sankey, shipments, companySankey, materialLanes, usT
         {flowTab === "country"
           ? <RawMaterialsSankey data={sankey} variant="country" />
           : <RawMaterialsSankey data={companySankey} variant="company" />}
+        {flowTab === "company" && <EdgeEvidenceList edges={edges} />}
         {flowTab === "country" && (
           <p className="mt-2 text-[10px] text-[var(--text-faint)]">
             Producer shares from UN Comtrade 2024 export data (WITS, per-material HS codes); USGS · Statista industry
