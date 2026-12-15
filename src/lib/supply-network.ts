@@ -1,5 +1,5 @@
 // Supply-network merge logic for SupplierNetwork (pure, unit-tested; #74).
-import type { FilingRelationship, RiskLevel, SupplierEdge } from "@/lib/types";
+import type { FilingRelationship, GraphData, GraphLink, GraphNode, RiskLevel, SupplierEdge } from "@/lib/types";
 
 const RISK_RANK: Record<RiskLevel, number> = { low: 0, medium: 1, high: 2 };
 
@@ -49,4 +49,61 @@ export function mergeCounterparts(curated: Counterpart[], filings: FilingRelatio
     extra.push(c);
   }
   return [...curated, ...extra];
+}
+
+/** A filing link as supplier → buyer: upstream counterparts supply the company,
+ *  downstream counterparts buy from it. */
+export function filingPair(f: FilingRelationship): { supplier: string; buyer: string } {
+  return f.side === "upstream" ? { supplier: f.counterpart, buyer: f.company } : { supplier: f.company, buyer: f.counterpart };
+}
+
+/** Supply Chain Map graph: curated edges (spend-weighted, risk-colored) plus
+ *  SEC-filing links (#76), which are skipped when the same supplier → buyer pair
+ *  is already curated. Tracked companies are "company" nodes; an untracked node
+ *  that only ever buys is a "customer", otherwise a "supplier". */
+export function buildSupplyGraph(
+  edges: SupplierEdge[],
+  filings: FilingRelationship[],
+  trackedNames: Iterable<string>,
+  spendNum: (s: string) => number,
+): GraphData {
+  const tracked = new Set([...trackedNames].map((n) => n.toLowerCase()));
+  const nodeMap = new Map<string, GraphNode & { supplies: boolean }>();
+  const ensure = (name: string) => {
+    let n = nodeMap.get(name);
+    if (!n) {
+      n = { id: name, name, group: tracked.has(name.toLowerCase()) ? "company" : "supplier", val: 1, supplies: false };
+      nodeMap.set(name, n);
+    }
+    return n;
+  };
+  const pairKey = (s: string, b: string) => `${s.toLowerCase()}→${b.toLowerCase()}`;
+  const seen = new Set<string>();
+  const links: GraphLink[] = edges.map((e) => {
+    const v = spendNum(e.spend);
+    ensure(e.buyer).val += v;
+    const s = ensure(e.supplier);
+    s.val += v;
+    s.supplies = true;
+    seen.add(pairKey(e.supplier, e.buyer));
+    return { source: e.supplier, target: e.buyer, value: v, material: e.material, spend: e.spend, tier: e.tier, risk: e.risk, origin: "curated" };
+  });
+  for (const f of filings) {
+    const { supplier, buyer } = filingPair(f);
+    const k = pairKey(supplier, buyer);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    ensure(buyer).val += 1;
+    const s = ensure(supplier);
+    s.val += 1;
+    s.supplies = true;
+    links.push({
+      source: supplier, target: buyer, value: 1, origin: "filing", document: f.document, url: f.url ?? null,
+      statedBy: f.statedBy === "company" ? f.company : f.counterpart,
+    });
+  }
+  const nodes: GraphNode[] = [...nodeMap.values()].map(({ supplies, ...n }) =>
+    n.group === "supplier" && !supplies ? { ...n, group: "customer" } : n,
+  );
+  return { nodes, links };
 }

@@ -2,7 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph3D from "react-force-graph-3d";
 import SpriteText from "three-spritetext";
-import { useIndustry } from "@/lib/industry-context";
+import Link from "next/link";
+import { useIndustry, useDirectory } from "@/lib/industry-context";
+import { resolveCompany } from "@/lib/company-directory";
+import { safeHref } from "@/lib/safe-href";
 import { INDUSTRY_LABEL, type GraphData, type GraphNode } from "@/lib/types";
 import { useFocus } from "@/lib/focus";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -10,8 +13,11 @@ import { PageHeader } from "@/components/ui/PageHeader";
 const GROUP_COLOR: Record<GraphNode["group"], string> = {
   company: "#38bdf8",
   supplier: "#a78bfa",
+  customer: "#f472b6",
   material: "#34d399",
 };
+// SEC-filing links (#76) carry no assessed risk: neutral, no particles.
+const FILING_COLOR = "#64748b";
 const RISK_COLOR: Record<string, string> = {
   low: "#34d399",
   medium: "#f59e0b",
@@ -20,6 +26,7 @@ const RISK_COLOR: Record<string, string> = {
 
 export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
   const industry = useIndustry();
+  const directory = useDirectory();
   const { active, matchesText, toggleFocus, nameToId } = useFocus();
   const graph = useMemo(() => {
     // Fresh copies — the force engine mutates node/link objects with coordinates.
@@ -118,11 +125,14 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
           // Links carry the relationship: colored by supply risk, labeled with
           // supplier → buyer + what is supplied, arrow/particles flow supplier → buyer.
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          linkColor={(l: any) => RISK_COLOR[l.risk] ?? "#33507a"}
+          linkColor={(l: any) => (l.origin === "filing" ? FILING_COLOR : RISK_COLOR[l.risk] ?? "#33507a")}
           linkOpacity={0.45}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           linkLabel={(l: any) => {
             const s = endId(l.source), t = endId(l.target);
+            if (l.origin === "filing") {
+              return `${s} supplies → ${t}<br/><span style="opacity:.7">stated in ${l.statedBy}'s ${l.document} · SEC filing, no risk assessed</span>`;
+            }
             const what = l.material ? `${l.material}` : "supply relationship";
             const extra = [l.spend, l.tier ? `Tier ${l.tier}` : "", l.risk ? `${l.risk} risk` : ""].filter(Boolean).join(" · ");
             return `${s} supplies ${what} → ${t}${extra ? `<br/><span style="opacity:.7">${extra}</span>` : ""}`;
@@ -131,7 +141,8 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
           linkWidth={(l: any) => Math.max(0.5, Math.log10((l.value || 1) + 1))}
           linkDirectionalArrowLength={4}
           linkDirectionalArrowRelPos={0.96}
-          linkDirectionalParticles={2}
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          linkDirectionalParticles={(l: any) => (l.origin === "filing" ? 0 : 2)}
           linkDirectionalParticleWidth={2}
           linkDirectionalParticleSpeed={0.006}
           onNodeClick={handleClick}
@@ -142,35 +153,55 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
           <div className="flex gap-3">
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: GROUP_COLOR.company }} />Company</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: GROUP_COLOR.supplier }} />Supplier</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: GROUP_COLOR.customer }} />Customer</span>
           </div>
           <div className="flex gap-3">
             <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3" style={{ background: RISK_COLOR.low }} />Low risk</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3" style={{ background: RISK_COLOR.medium }} />Medium</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3" style={{ background: RISK_COLOR.high }} />High</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3" style={{ background: FILING_COLOR }} />SEC filing</span>
           </div>
           <div className="text-[var(--text-faint)]">arrow / particles: supplier → buyer (buyer depends on supplier)</div>
+          <div className="text-[var(--text-faint)]">grey: stated in an SEC filing (SEC EDGAR via GDELT Cloud), no risk or spend assessed</div>
         </div>
 
         {/* telemetry */}
-        {selected && (
-          <div className="absolute top-3 right-3 w-72 rounded-xl border border-[var(--panel-border)] bg-[var(--bg)]/85 p-3 backdrop-blur">
+        {selected && (() => {
+          const profile = resolveCompany(selected.name, industry, directory);
+          const nSupplies = links.filter((l) => endId(l.source) === selected.id).length;
+          return (
+          <div className="absolute top-3 right-3 flex max-h-[calc(72vh-1.5rem)] w-80 flex-col rounded-xl border border-[var(--panel-border)] bg-[var(--bg)]/85 p-3 backdrop-blur">
             <div className="flex items-center justify-between">
               <div className="font-semibold">{selected.name}</div>
               <button onClick={() => setSelected(null)} className="text-xs text-[var(--text-faint)] hover:text-[var(--text)]">✕</button>
             </div>
             <div className="mt-0.5 text-[11px] capitalize text-[var(--text-dim)]">{selected.group}</div>
+            {profile && (
+              <Link href={profile.href} className="mt-1 text-[11px] text-[var(--accent)] hover:underline">
+                Open company profile{profile.crossIndustry ? ` (${INDUSTRY_LABEL[profile.industry]})` : ""} →
+              </Link>
+            )}
             <div className="mt-3 space-y-1.5 text-xs">
               <div className="flex justify-between"><span className="text-[var(--text-dim)]">Direct links</span><span className="tabular-nums">{links.length}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--text-dim)]">Supplies / buys from</span><span className="tabular-nums">{nSupplies} / {links.length - nSupplies}</span></div>
               <div className="border-t border-[var(--panel-border)] pt-1.5 text-[11px] font-medium text-[var(--text-dim)]">Relationships</div>
-              {links.slice(0, 8).map((l, i) => {
+            </div>
+            <div className="mt-1.5 min-h-0 space-y-1.5 overflow-y-auto pr-1 text-xs">
+              {links.map((l, i) => {
                 const isSupplier = endId(l.source) === selected.id;
                 const other = isSupplier ? endId(l.target) : endId(l.source);
+                const otherHref = resolveCompany(String(other), industry, directory)?.href;
+                const filingHref = l.origin === "filing" ? safeHref(l.url) : null;
                 return (
                   <div key={i} className="text-[11px] leading-snug">
                     <span className={isSupplier ? "text-[var(--risk-low)]" : "text-[var(--accent)]"}>
                       {isSupplier ? "supplies" : "depends on"}
                     </span>{" "}
-                    <span className="font-medium">{String(other)}</span>
+                    {otherHref ? (
+                      <Link href={otherHref} className="font-medium hover:underline">{String(other)}</Link>
+                    ) : (
+                      <span className="font-medium">{String(other)}</span>
+                    )}
                     {l.material && <span className="text-[var(--text-dim)]"> · {l.material}</span>}
                     {l.spend && <span className="text-[var(--text-faint)]"> · {l.spend}</span>}
                     {l.risk && (
@@ -178,13 +209,25 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
                         {l.risk}
                       </span>
                     )}
+                    {l.origin === "filing" && (
+                      <span className="text-[var(--text-faint)]">
+                        {" · SEC: "}
+                        {filingHref ? (
+                          <a href={filingHref} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted" title={`${l.statedBy}'s ${l.document}`}>
+                            {l.statedBy}&apos;s {String(l.document).split(" ")[0]}
+                          </a>
+                        ) : (
+                          <>{l.statedBy}&apos;s {String(l.document).split(" ")[0]}</>
+                        )}
+                      </span>
+                    )}
                   </div>
                 );
               })}
-              {links.length > 8 && <div className="text-[10px] text-[var(--text-faint)]">+{links.length - 8} more…</div>}
             </div>
           </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );

@@ -1,12 +1,13 @@
 import "server-only";
 import { readDataset } from "@/lib/db";
 import { INDUSTRIES } from "@/lib/types";
+import { buildSupplyGraph } from "@/lib/supply-network";
 import type {
   FilingRelationship,
   Industry, Company, CompanyMeta, FinancialTTMPoint, FinancialSeriesPoint,
   PatentRow, Facility, NewsItem, Deal, Supplier, ResearchRow, RadarAxis,
   SankeyData, Kpi, SupplierEdge, SupplierProfile, RawMaterial, TradeShipment, GraphData,
-  GraphNode, GraphLink, Policy, EsgProfile, GeoRisk, Chokepoint, MarketIntel,
+  Policy, EsgProfile, GeoRisk, Chokepoint, MarketIntel,
   SourceInfo, AlertItem, IndustryData, Holdings, Filing, FinancialHistory,
   Scores, Risk, Cyber,
 } from "@/lib/types";
@@ -155,22 +156,8 @@ function spendNum(s: string): number {
   return Number.isFinite(n) ? n : 1;
 }
 export async function getSupplyGraph(i: Industry): Promise<GraphData> {
-  const [edges, companies] = await Promise.all([getSupplierEdges(i), getCompanies(i)]);
-  const companyNames = new Set(companies.map((c) => c.name.toLowerCase()));
-  const nodeMap = new Map<string, GraphNode>();
-  const ensure = (name: string) => {
-    if (!nodeMap.has(name)) {
-      nodeMap.set(name, { id: name, name, group: companyNames.has(name.toLowerCase()) ? "company" : "supplier", val: 1 });
-    }
-    return nodeMap.get(name)!;
-  };
-  const links: GraphLink[] = edges.map((e) => {
-    const v = spendNum(e.spend);
-    ensure(e.buyer).val += v;
-    ensure(e.supplier).val += v;
-    return { source: e.supplier, target: e.buyer, value: v, material: e.material, spend: e.spend, tier: e.tier, risk: e.risk };
-  });
-  return { nodes: [...nodeMap.values()], links };
+  const [edges, filings, companies] = await Promise.all([getSupplierEdges(i), getFilingRelationships(i), getCompanies(i)]);
+  return buildSupplyGraph(edges, filings, companies.map((c) => c.name), spendNum);
 }
 
 // Company → material → company flow (supplier supplies an input to a buyer).

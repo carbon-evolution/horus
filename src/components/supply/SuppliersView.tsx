@@ -6,7 +6,8 @@ import {
   ReferenceLine, ReferenceArea, Cell,
 } from "recharts";
 import { useIndustry } from "@/lib/industry-context";
-import { INDUSTRY_LABEL, type SupplierEdge, type SupplierProfile, type RiskLevel } from "@/lib/types";
+import { INDUSTRY_LABEL, type FilingRelationship, type SupplierEdge, type SupplierProfile, type RiskLevel } from "@/lib/types";
+import { safeHref } from "@/lib/safe-href";
 import { useFocus } from "@/lib/focus";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -34,7 +35,7 @@ function Bar({ label, value }: { label: string; value: number }) {
   );
 }
 
-export function SuppliersView({ edges, profiles }: { edges: SupplierEdge[]; profiles: SupplierProfile[] }) {
+export function SuppliersView({ edges, profiles, filings = [] }: { edges: SupplierEdge[]; profiles: SupplierProfile[]; filings?: FilingRelationship[] }) {
   const industry = useIndustry();
   const { active, matchesText, toggleFocus, nameToId } = useFocus();
 
@@ -82,11 +83,21 @@ export function SuppliersView({ edges, profiles }: { edges: SupplierEdge[]; prof
   );
 
   // buyer → supplier network (multi-tier edges) — kept as a secondary view
-  const buyers = useMemo(() => [...new Set(edges.map((e) => e.buyer))], [edges]);
+  // Buyers: curated edges plus every company whose SEC filings name suppliers (#76).
+  const buyers = useMemo(
+    () => [...new Set([...edges.map((e) => e.buyer), ...filings.filter((f) => f.side === "upstream").map((f) => f.company)])],
+    [edges, filings],
+  );
   const [picked, setPicked] = useState<string>(buyers[0] ?? "");
   const focusedBuyer = active ? buyers.find((b) => matchesText(b)) : undefined;
   const buyer = focusedBuyer ?? picked;
   const rows = edges.filter((e) => e.buyer === buyer);
+  const curatedNames = new Set(rows.map((e) => e.supplier.toLowerCase()));
+  const filingSuppliers = filings.filter((f) => f.company === buyer && f.side === "upstream" && !curatedNames.has(f.counterpart.toLowerCase()));
+  const filingCustomers = filings.filter((f) => f.company === buyer && f.side === "downstream");
+  const supplierCount = (b: string) =>
+    new Set([...edges.filter((e) => e.buyer === b).map((e) => e.supplier.toLowerCase()),
+      ...filings.filter((f) => f.company === b && f.side === "upstream").map((f) => f.counterpart.toLowerCase())]).size;
 
   return (
     <div className="space-y-3">
@@ -252,7 +263,7 @@ export function SuppliersView({ edges, profiles }: { edges: SupplierEdge[]; prof
                     }`}
                   >
                     {b}
-                    <span className="ml-1 text-[10px] text-[var(--text-faint)]">{edges.filter((e) => e.buyer === b).length} suppliers</span>
+                    <span className="ml-1 text-[10px] text-[var(--text-faint)]">{supplierCount(b)} suppliers</span>
                   </button>
                   {id && (
                     <button
@@ -284,17 +295,52 @@ export function SuppliersView({ edges, profiles }: { edges: SupplierEdge[]; prof
               {rows.map((e, i) => (
                 <tr key={i} onClick={() => setSelName(e.supplier)}
                   className={`cursor-pointer border-t border-[var(--panel-border)] transition-colors hover:bg-[var(--panel-2)]`}>
-                  <td className="py-2 pr-3 font-medium">{e.supplier}</td>
+                  <td className="py-2 pr-3 font-medium"><CompanyLink name={e.supplier} /></td>
                   <td className="py-2 pr-3"><span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[11px] text-[var(--text-dim)]">Tier {e.tier}</span></td>
                   <td className="py-2 pr-3 text-[var(--text-dim)]">{e.material}</td>
                   <td className="py-2 pr-3 text-right tabular-nums">{e.spend}</td>
                   <td className="py-2 text-right"><RiskBadge level={e.risk} /></td>
                 </tr>
               ))}
+              {filingSuppliers.map((f) => (
+                <tr key={`f-${f.counterpart}`} className="border-t border-[var(--panel-border)]">
+                  <td className="py-2 pr-3 font-medium"><CompanyLink name={f.counterpart} /></td>
+                  <td className="py-2 pr-3"><span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[11px] text-[var(--text-faint)]">SEC</span></td>
+                  <td className="py-2 pr-3 text-[var(--text-dim)]"><FilingCite f={f} /></td>
+                  <td className="py-2 pr-3 text-right text-[var(--text-faint)]">—</td>
+                  <td className="py-2 text-right text-[11px] text-[var(--text-faint)]">not assessed</td>
+                </tr>
+              ))}
             </tbody>
           </table>
+          {filingCustomers.length > 0 && (
+            <div className="mt-4 border-t border-[var(--panel-border)] pt-3">
+              <div className="mb-2 text-[11px] font-medium text-[var(--text-dim)]">{buyer} — Customers ({filingCustomers.length}, from SEC filings)</div>
+              <div className="flex flex-wrap gap-1.5">
+                {filingCustomers.map((f) => (
+                  <span key={f.counterpart} className="rounded-md border border-[var(--panel-border)] bg-[var(--panel-2)] px-2 py-1 text-xs">
+                    <CompanyLink name={f.counterpart} /> <span className="text-[10px] text-[var(--text-faint)]"><FilingCite f={f} /></span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {(filingSuppliers.length > 0 || filingCustomers.length > 0) && (
+            <p className="mt-2 text-[10px] text-[var(--text-faint)]">SEC rows: stated in an SEC filing (SEC EDGAR via GDELT Cloud); spend and risk are not assessed.</p>
+          )}
         </Panel>
       </div>
     </div>
+  );
+}
+
+function FilingCite({ f }: { f: FilingRelationship }) {
+  const who = f.statedBy === "company" ? f.company : f.counterpart;
+  const label = `${who}'s ${f.document.split(" ")[0]}`;
+  const href = safeHref(f.url);
+  return href ? (
+    <a href={href} target="_blank" rel="noopener noreferrer" title={`${who}'s ${f.document}`} className="underline decoration-dotted hover:text-[var(--text)]">{label}</a>
+  ) : (
+    <span title={f.document}>{label}</span>
   );
 }
