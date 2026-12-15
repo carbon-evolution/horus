@@ -9,7 +9,7 @@ import type {
   SankeyData, Kpi, SupplierEdge, SupplierProfile, RawMaterial, TradeShipment, GraphData,
   Policy, EsgProfile, GeoRisk, Chokepoint, MarketIntel,
   SourceInfo, AlertItem, IndustryData, Holdings, Filing, FinancialHistory,
-  Scores, Risk, Cyber, CyberPosture,
+  Scores, Risk, Cyber, CyberPosture, UsTradeCountry,
 } from "@/lib/types";
 
 const ds = <T>(industry: string, name: string, fallback: T) => readDataset<T>(industry, name, fallback);
@@ -32,6 +32,7 @@ export const getCompanyNews = async (i: Industry, id: string) =>
 export const getSupplierProfiles = (i: Industry) => ds<SupplierProfile[]>(i, "supplierProfiles", []);
 export const getMaterials = (i: Industry) => ds<RawMaterial[]>(i, "materials", []);
 export const getShipments = (i: Industry) => ds<TradeShipment[]>(i, "shipments", []);
+export const getUsTrade = (i: Industry) => ds<UsTradeCountry[]>(i, "usTrade", []);
 export const getMaterialLanes = (i: Industry) => ds<TradeShipment[]>(i, "materialLanes", []);
 export const getPolicies = (i: Industry) => ds<Policy[]>(i, "policies", []);
 export const getEsgProfiles = (i: Industry) => ds<EsgProfile[]>(i, "esg", []);

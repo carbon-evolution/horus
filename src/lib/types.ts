@@ -430,6 +430,13 @@ export interface MarketIntel {
   utilization: { segment: string; pct: number }[];
   marketSnapshot?: MarketSnapshot; // live, derived from company quotes
 }
+// US goods trade by partner (etl/sources/census_trade.py, #102). Values in $ millions.
+export interface UsTradeMonth { month: string; exports: number; imports: number; balance: number }
+export interface UsTradeCountry {
+  country: string; code: string; latestMonth: string; months: UsTradeMonth[];
+  lastFullYear: number | null; yearTotals: { exports: number; imports: number; balance: number } | null;
+  unit: string; url: string; source: string;
+}
 export interface SourceInfo {
   name: string;
   provides: string;
