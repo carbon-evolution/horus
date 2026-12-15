@@ -20,6 +20,7 @@ SOURCES = [
     ("UN Comtrade", "Bilateral trade lanes; producer shares for mapped HS codes", 24 * 30, ["shipments"], None, "feed"),
     ("World Bank WITS (TRAINS)", "Applied MFN import tariffs on trade routes", 24 * 30, ["shipments", "materialLanes"], None, "feed"),
     ("US Census Bureau (foreign trade)", "Monthly US goods trade with each key country", 24 * 7, ["usTrade"], None, "feed"),
+    ("WTO Quantitative Restrictions", "Export restrictions notified by each material's top producers", 24 * 7, ["materials"], "WTO_API_KEY", "feed"),
     ("GDELT DOC", "Global news by company", 24, ["news", "companyNews"], None, "feed"),
     ("GDELT Cloud", "Supplier / customer links stated in SEC filings", 24 * 7, ["filingRelationships"], "GDELT_CLOUD_API_KEY", "feed"),
     ("Hacker News (Algolia)", "Tech-press news for private AI companies", 24, ["companyNews"], None, "feed"),
@@ -71,5 +72,5 @@ def run(industry: str = "_global") -> dict:
             "select dataset, max(updated_at), bool_or(payload not in ('[]'::jsonb, '{}'::jsonb, 'null'::jsonb)) "
             "from industry_dataset group by dataset").fetchall()
     updated = {d: (t if t.tzinfo else t.replace(tzinfo=timezone.utc), bool(ne)) for d, t, ne in rows}
-    env = {k: os.environ.get(k, "") for k in ("DART_API_KEY", "GDELT_CLOUD_API_KEY", "PATENTSVIEW_API_KEY")}
+    env = {k: os.environ.get(k, "") for k in {s[4] for s in SOURCES if s[4]}}
     return {"sources": build(updated, env, datetime.now(timezone.utc))}

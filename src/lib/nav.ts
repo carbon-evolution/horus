@@ -75,6 +75,7 @@ export const DATA_SOURCES = [
   "UN Comtrade",
   "World Bank WITS (TRAINS)",
   "US Census Bureau (foreign trade)",
+  "WTO Quantitative Restrictions",
   "GDELT DOC",
   "GDELT Cloud",
   "Hacker News (Algolia)",

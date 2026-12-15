@@ -5,7 +5,8 @@ import {
   ScatterChart, Scatter, ZAxis, ReferenceLine, ReferenceArea, Cell,
 } from "recharts";
 import { useIndustry } from "@/lib/industry-context";
-import { INDUSTRY_LABEL, type RawMaterial, type RiskLevel } from "@/lib/types";
+import { INDUSTRY_LABEL, type RawMaterial, type RiskLevel, type WtoQr } from "@/lib/types";
+import { safeHref } from "@/lib/safe-href";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
@@ -21,6 +22,35 @@ const strategicColor = (l?: string) => (l === "critical" ? "#f87171" : l === "hi
 const concColor = (c: number) => (c >= 80 ? "var(--risk-high)" : c >= 60 ? "var(--risk-med)" : "var(--risk-low)");
 
 type SortKey = "name" | "price" | "concentration" | "strategic" | "risk";
+
+// Export measures the top producers notified to the WTO for this HS code (#104).
+function WtoQrBlock({ qr }: { qr: WtoQr }) {
+  const silent = qr.checked.filter((c) => !qr.measures.some((m) => m.country === c || m.country === `EU (for ${c})`));
+  return (
+    <div className="mt-2 rounded-lg border border-[var(--panel-border)] p-2">
+      <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-dim)]">Notified to the WTO · HS {qr.hs6}</div>
+      {qr.measures.map((m) => {
+        const href = safeHref(m.url);
+        return (
+          <div key={`${m.country}-${m.id}`} className="mt-1 text-[11px] leading-snug">
+            <span className="font-medium">{m.country}</span>
+            <span className="text-[var(--text-dim)]"> · {m.measure} · in force {m.inForce ?? "—"}</span>
+            <div className="text-[var(--text-dim)]" title={m.legalBasis || undefined}>
+              {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{m.description}</a> : m.description}
+            </div>
+            {m.broad && <div className="text-[9px] text-[var(--text-faint)]">Broad regime covering {m.lines.toLocaleString()} tariff lines, not specific to this material</div>}
+          </div>
+        );
+      })}
+      {silent.length > 0 && (
+        <div className="mt-1 text-[11px] text-[var(--text-dim)]">No export measure notified: {silent.join(", ")}</div>
+      )}
+      <div className="mt-1 text-[9px] text-[var(--text-faint)]">
+        WTO Quantitative Restrictions database, measures in force. Measures a country never notified to the WTO do not appear.
+      </div>
+    </div>
+  );
+}
 
 export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
   const industry = useIndustry();
@@ -269,8 +299,11 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
                 {selected.exportRestrictions.map((r, i) => (
                   <div key={i} className="mt-0.5 text-[11px] text-[var(--text-dim)]">{r.title}{r.authority ? ` · ${r.authority}` : ""}</div>
                 ))}
+                <div className="mt-1 text-[9px] text-[var(--text-faint)]">Curated list</div>
               </div>
             )}
+
+            {selected.wtoQr && <WtoQrBlock qr={selected.wtoQr} />}
           </Panel>
         )}
       </div>
