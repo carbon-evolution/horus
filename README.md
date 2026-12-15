@@ -23,9 +23,10 @@ Built on **Next.js 16 (App Router)**, **React 19**, **Postgres 17**, and **Redis
 
 ### What makes Horus different?
 
-- **🔓 Zero API key dependency** — Every data source either works without a key or gracefully degrades when absent
+- **🔓 Keyless by default** — Most sources need no key; keyed ones (WTO, DART, PatentsView, GDELT Cloud) are free and the page says "no data" when a key is absent
+- **🧾 No invented numbers** — Every value carries its source and date; a missing value shows "—", and hand-entered values are labelled *curated*
 - **🏭 Multi-industry focus** — Semiconductor, AI, and Battery industries with per-industry data models, KPIs, and risk profiles
-- **🧩 ETL-first architecture** — 20 isolated Python source modules, each independently executable, feeding a single read-model table
+- **🧩 ETL-first architecture** — 35+ isolated Python source modules, each independently executable, feeding a single read-model table
 - **⚡ Redis read-through** — All frontend data goes through a Redis cache layer with 24h TTL — sub-millisecond reads, zero DB pressure
 - **🛡️ Fail-soft pipeline** — Every ETL source has independent error handling; a failing fetcher leaves the last-known-good data in place
 - **🔍 Cross-panel focus** — Click any company to filter every dashboard panel simultaneously
@@ -98,34 +99,44 @@ Custom **inline-SVG world maps** (simplified Natural Earth landmasses on an equi
 
 | Source | Data Provided | Auth |
 |--------|--------------|------|
-| **Yahoo Finance** | Quotes, market caps, TTM financials, R&D | ❌ |
-| **SEC EDGAR** | 8-K/10-K/10-Q filings → alerts | ❌ |
-| **UN Comtrade (WITS)** | Bilateral trade flows → sourcing shares | ❌ |
-| **GDELT 2.0** | Global news events, tone, conflict signals | ❌ |
-| **NIST NVD** | CVEs for sector vendors (CVSS ≥7) | ❌ |
+| **Yahoo Finance** | Quotes, market caps, TTM financials (fallback when no filing) | ❌ |
+| **SEC EDGAR** | 8-K/10-K/10-Q events, XBRL financials, deals, company-stated patent counts, full-text check of buyer–supplier links | ❌ |
+| **Korea DART** | Korean filings and quarterly statements | free key |
+| **Eastmoney** | China A-share / HK announcements → deals, company news | ❌ |
+| **UN Comtrade** | Trade lanes; 2024 import value per producer (mirror data from 8 importers) | ❌ |
+| **World Bank WITS (TRAINS)** | Applied MFN tariffs on trade routes | ❌ |
+| **US Census Bureau** | Monthly US goods trade with each key country | ❌ |
+| **WTO Quantitative Restrictions** | Export restrictions notified by each material's top producers | free key |
+| **WTO ePing** | TBT product-regulation notices matching tracked HS codes | free key |
+| **GDELT DOC / GDELT Cloud** | News per company; supplier/customer links stated in filings | ❌ / key |
+| **NIST NVD + CISA KEV** | High-severity and exploited CVEs per vendor | ❌ |
 | **US Federal Register** | Export-control / Entity-List / CHIPS rules | ❌ |
+| **World Bank WGI** | Political stability per country | ❌ |
+| **INFORM Risk Index** | Natural-hazard exposure per country | ❌ |
 | **Wikidata** | Company metadata (CEO, HQ, founded) | ❌ |
-| **PatentsView** | US patent filings + assignments | optional free key |
-| **Korea DART** | Korean regulatory filings (Samsung, SK hynix) | optional free key |
+| **USPTO PatentsView** | Patent grants per assignee | free key |
 
-Plus derived/enrichment modules (risk register, composite scores, KPI derivation, supplier/material/facility intelligence) that run on top of the fetched data. Some material and trade figures are **curated industry estimates** (USGS / Statista references), not live feeds.
+Derived modules (risk register, composite scores, KPIs, supplier / material / facility intelligence, research) run on top of the fetched data. Facility locations, buyer–supplier links, chokepoints, material prices and producer shares not covered by Comtrade are **curated** and labelled as such in the UI; each curated buyer–supplier link shows whether an SEC filing names it.
 
 ### 🧠 Derived Intelligence Layers
 
 - **Company risk register** — severity, probability, financial impact, recommended actions
 - **Composite scoring** — a weighted 0–100 blend of six real subscores (geopolitical, supplier dependency, cyber, financial, ESG, customer dependency) → A–F band + trend. Supplier *and* customer dependency are computed from the supplier graph; each subscore records the inputs it used
-- **Live market snapshot** — sector market cap, 24h breadth, YTD average, cap concentration and top movers, derived from the real company quotes (shown on Market Intelligence)
+- **Live market snapshot** — sector market cap, 24h breadth, YTD average, cap concentration and top movers (gainers only names that rose, losers only names that fell), with the quote time (Market Intelligence)
+- **Material supply risk** — mean of sourcing concentration and producer instability (World Bank WGI, weighted by producer share), one band higher under a documented export control; the method is shown under the matrix
+- **Research** — R&D spend and intensity from the same filed financials as the Financials page; "—" when a company reports no R&D line
 - **Executive summaries** — per-company briefs deterministically composed from the structured scores/risks (single `generate()` seam, ready to swap for an LLM call)
 - **Derived KPIs** — real counts patched into seeded KPI cards
 - **Compare radar** — per-axis risk profile for every tracked company
 
 ### 🔍 Supply Chain Analysis
 
-- **Supplier network** — tier-1/2 edges with spend and risk
-- **Raw materials** — 18 tracked materials with country concentration, price, supply risk
+- **Supplier network** — tier-1/2 edges with risk; "no tracked alternate" marks an input with one supplier in the curated list (not proof of sole sourcing)
+- **Raw materials** — 18 tracked materials with concentration, producer instability, computed supply risk, WTO export restrictions and 2024 traded value per producer (with notes where an HS code is broader than the material)
 - **Trade lanes** — origin/destination tracking with tariff and risk assessment
 - **Facility intelligence** — per-site operational risk with logistics and disaster exposure
-- **Sankey diagrams** — material flow visualization
+- **Sourcing flow (Sankey)** — producer country → material; band thickness = 2024 import value ($M, UN Comtrade). Producers or materials without trade data are drawn dashed
+- **US trade & regulations** — monthly US goods trade per country (Census) and WTO ePing product-regulation notices
 
 ### 🎛️ Interactive Controls
 
@@ -337,7 +348,10 @@ make ingest.yahoo      # Yahoo Finance
 make ingest.comtrade   # UN trade flows
 make ingest.gdelt      # GDELT news
 make ingest.nvd        # CVE feed
-make ingest.derive     # Recompute KPIs/radar
+make ingest.derive     # Recompute KPIs/radar/sankey
+
+# or any module directly
+cd etl && .venv/bin/python run_source.py <source> <industry>   # e.g. wto_qr battery
 ```
 
 ---
@@ -357,6 +371,8 @@ make ingest.derive     # Recompute KPIs/radar
 | `HORUS_HOST` | `127.0.0.1` | Address `npm run dev` / `npm start` listen on (shell only) |
 | `PATENTSVIEW_API_KEY` | — | US patent filings (free) |
 | `DART_API_KEY` | — | Korea DART filings (free) |
+| `WTO_API_KEY` | — | WTO Quantitative Restrictions + ePing (free, apiportal.wto.org) |
+| `GDELT_CLOUD_API_KEY` | — | Supplier/customer links stated in filings |
 
 ---
 
@@ -385,15 +401,20 @@ Each source runs independently via `run(industry) → dict`. The pipeline is seq
 | Source | Type | Free | Cadence |
 |--------|------|------|---------|
 | Yahoo Finance | Market data | ✅ | Daily |
-| SEC EDGAR | US filings | ✅ | Daily |
-| UN Comtrade | Trade flows | ✅ | Monthly |
+| SEC EDGAR | US filings, XBRL, full-text search | ✅ | Daily |
+| Korea DART | KR filings | ✅* | Daily |
+| Eastmoney | CN/HK announcements | ✅ | Daily |
+| UN Comtrade | Trade flows and values | ✅ | Monthly |
+| World Bank WITS | Tariffs | ✅ | Monthly |
+| US Census Bureau | US goods trade by country | ✅ | Weekly |
+| WTO QR / ePing | Export restrictions / product regulations | ✅* | Weekly / Daily |
 | GDELT 2.0 | Global news | ✅ | Daily |
-| NIST NVD | CVEs | ✅ | Daily |
+| NIST NVD + CISA KEV | CVEs | ✅ | Daily |
 | Federal Register | Regulations | ✅ | Daily |
+| World Bank WGI / INFORM | Country stability / hazard | ✅ | Monthly |
 | Wikidata | Entity metadata | ✅ | Weekly |
 | PatentsView | US patents | ✅* | Weekly |
-| Korea DART | KR filings | ✅* | Daily |
-| USGS / Statista | Mineral & materials estimates (curated, not a live feed) | ✅ | Reference |
+| Curated reference | Facilities, supplier links, prices, producer shares not in Comtrade (labelled in the UI) | — | Manual |
 
 *\* Requires free API key*
 
