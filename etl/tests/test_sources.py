@@ -216,10 +216,10 @@ def test_enrich_material_deep_fields_and_restrictions():
                  "summary": "Export permits required for gallium."}]
     out = enrich_material(m, policies)
     assert out["strategicLabel"] in ("critical", "high", "moderate")
-    assert out["importReliance"] == 90 and out["shortageStatus"] == "acute"
+    assert out["topProducerShare"] == 90 and out["shortageStatus"] == "acute"
     assert out["globalProduction"] == "~600 t/yr" and out["recyclability"] == "low"
     assert out["alternatives"] and out["exportRestrictions"][0]["authority"] == "MOFCOM"
-    assert out["priceHistory"][-1]["value"] == 340.0 and len(out["priceHistory"]) == 13
+    assert "priceHistory" not in out and out["priceSource"] == "curated estimate, undated"   # no generated series (#96)
     # base fields preserved
     assert out["concentration"] == 90 and out["name"] == "Gallium"
 
@@ -384,7 +384,7 @@ def test_normalize_patents():
 
 
 from sources.comtrade import _lane
-from sources.derive import build_material_sankey
+from sources.derive import build_material_lanes, build_material_sankey, facility_hubs
 
 
 def test_lane():
@@ -403,15 +403,25 @@ def test_material_sankey_matches_curated_producers():
         "name": "Photoresist", "concentration": 96, "usedIn": "Litho",
         "topProducers": [{"country": "Japan", "share": 78}, {"country": "USA", "share": 10}],
     }]
-    sk = build_material_sankey(materials, "semiconductor")
+    sk = build_material_sankey(materials)
     names = [n["name"] for n in sk["nodes"]]
     assert "Photoresist" in names and "Japan" in names
     assert sk["unit"] == "% of supply"
     mat = names.index("Photoresist")
     inbound = {names[l["source"]]: l["value"] for l in sk["links"] if l["target"] == mat}
     assert inbound["Japan"] == 78 and inbound["USA"] == 10  # verbatim curated shares
-    # destinations are the consuming hubs (trailing space keeps them distinct)
-    assert any(n.endswith(" ") for n in names)
+    # no invented consumer column (#96)
+    assert not any(n.endswith(" ") for n in names) and len(sk["links"]) == 2
+
+
+def test_material_lanes_go_to_facility_hubs_without_invented_value():
+    facilities = [{"country": "Taiwan"}, {"country": "Taiwan"}, {"country": "USA"}, {"country": "Japan"}]
+    assert facility_hubs(facilities) == [("Taiwan", 2), ("Japan", 1), ("USA", 1)]
+    mats = [{"name": "Photoresist", "category": "Chemical", "concentration": 90,
+             "topProducers": [{"country": "Japan", "share": 78}, {"country": "Taiwan", "share": 10}]}]
+    lanes = build_material_lanes(mats, facilities, [{"country": "Japan", "tension": 12}])
+    assert [(l["origin"], l["destination"]) for l in lanes] == [("Japan", "Taiwan"), ("Taiwan", "Japan")]
+    assert lanes[0]["volume"] == "78% of supply" and lanes[0]["mode"] == "air" and "$" not in lanes[0]["volume"]
 
 
 from sources.gdelt import normalize_article

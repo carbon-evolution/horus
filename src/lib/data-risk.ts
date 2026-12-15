@@ -41,15 +41,7 @@ const semiconductor: RiskBlock = {
     { id: "p5", title: "Netherlands DUV immersion export restrictions", authority: "Dutch Govt / ASML", region: "NL → China", date: "2024-01-01", severity: "high", targets: ["ASML", "SMIC"], summary: "NXT:2000i-class immersion tools now license-refused to China." },
     { id: "p6", title: "Japan 23-item equipment export controls", authority: "METI", region: "Japan → China", date: "2023-07-23", severity: "medium", targets: ["Tokyo Electron", "Nikon"], summary: "Alignment with US controls on deposition/litho equipment." },
   ],
-  esg: [
-    { company: "TSMC", scope1: 2.2, scope2: 8.1, scope3: 12.4, waterRisk: "high", netZeroTarget: "2050", ethicalSourcing: "low" },
-    { company: "Samsung", scope1: 4.1, scope2: 12.3, scope3: 18.9, waterRisk: "medium", netZeroTarget: "2050", ethicalSourcing: "low" },
-    { company: "Intel", scope1: 1.9, scope2: 3.2, scope3: 9.8, waterRisk: "medium", netZeroTarget: "2040", ethicalSourcing: "low" },
-    { company: "NVIDIA", scope1: 0.1, scope2: 0.6, scope3: 3.4, waterRisk: "low", netZeroTarget: "2035 (ops)", ethicalSourcing: "medium" },
-    { company: "ASML", scope1: 0.2, scope2: 0.4, scope3: 5.1, waterRisk: "low", netZeroTarget: "2040", ethicalSourcing: "low" },
-    { company: "SK hynix", scope1: 2.8, scope2: 6.9, scope3: 8.7, waterRisk: "medium", netZeroTarget: "2050", ethicalSourcing: "medium" },
-    { company: "Micron", scope1: 1.6, scope2: 4.4, scope3: 7.2, waterRisk: "high", netZeroTarget: "2050", ethicalSourcing: "low" },
-  ],
+  esg: [], // no sourced emissions figures yet (#96)
   geo: [
     { country: "Taiwan", flag: "🇹🇼", tension: null, role: "Advanced logic (>90% at ≤5nm)", chokepoints: ["Taiwan Strait"] },
     { country: "China", flag: "🇨🇳", tension: null, role: "Mature nodes, packaging, gallium/rare earths", chokepoints: ["Taiwan Strait", "South China Sea"] },
@@ -73,13 +65,7 @@ const ai: RiskBlock = {
     { id: "a3", title: "Datacenter grid-connection moratoria (multiple)", authority: "State/National regulators", region: "US / IE / NL", date: "2024-03-15", severity: "medium", targets: ["Microsoft", "Amazon", "Google"], summary: "Power-constrained regions pause new DC interconnects." },
     { id: "a4", title: "Cloud KYC for foreign training runs (proposed)", authority: "US Dept. of Commerce", region: "USA", date: "2024-01-29", severity: "medium", targets: ["AWS", "Azure", "GCP"], summary: "IaaS providers must verify identities of foreign large-training customers." },
   ],
-  esg: [
-    { company: "Microsoft", scope1: 0.3, scope2: 6.8, scope3: 15.4, waterRisk: "medium", netZeroTarget: "2030 (neg.)", ethicalSourcing: "low" },
-    { company: "Alphabet", scope1: 0.2, scope2: 5.1, scope3: 12.2, waterRisk: "medium", netZeroTarget: "2030", ethicalSourcing: "low" },
-    { company: "Amazon", scope1: 15.3, scope2: 5.6, scope3: 50.2, waterRisk: "medium", netZeroTarget: "2040", ethicalSourcing: "medium" },
-    { company: "Meta", scope1: 0.1, scope2: 4.2, scope3: 8.9, waterRisk: "high", netZeroTarget: "2030", ethicalSourcing: "low" },
-    { company: "NVIDIA", scope1: 0.1, scope2: 0.6, scope3: 3.4, waterRisk: "low", netZeroTarget: "2035 (ops)", ethicalSourcing: "medium" },
-  ],
+  esg: [], // no sourced emissions figures yet (#96)
   geo: [
     { country: "USA", flag: "🇺🇸", tension: null, role: "Frontier models, GPUs, hyperscale DCs", chokepoints: [] },
     { country: "Taiwan", flag: "🇹🇼", tension: null, role: "GPU fabrication + CoWoS packaging", chokepoints: ["Taiwan Strait"] },
@@ -102,13 +88,7 @@ const battery: RiskBlock = {
     { id: "b4", title: "EU Battery Regulation — carbon footprint declaration", authority: "European Commission", region: "EU", date: "2024-02-18", severity: "medium", targets: ["All cell makers"], summary: "Mandatory CO2 footprint disclosure per battery model from 2025." },
     { id: "b5", title: "Indonesia nickel ore export ban (ongoing)", authority: "Indonesian Govt", region: "Indonesia", date: "2020-01-01", severity: "medium", targets: ["Nickel refiners"], summary: "Forces domestic HPAL/smelting investment; reshapes nickel flows." },
   ],
-  esg: [
-    { company: "CATL", scope1: 3.1, scope2: 9.4, scope3: 28.2, waterRisk: "medium", netZeroTarget: "2035 (ops)", ethicalSourcing: "high" },
-    { company: "BYD", scope1: 4.2, scope2: 11.1, scope3: 24.6, waterRisk: "medium", netZeroTarget: "2045", ethicalSourcing: "high" },
-    { company: "Tesla", scope1: 0.6, scope2: 2.8, scope3: 30.7, waterRisk: "medium", netZeroTarget: "2040", ethicalSourcing: "medium" },
-    { company: "LG Energy", scope1: 1.2, scope2: 5.6, scope3: 14.8, waterRisk: "low", netZeroTarget: "2050", ethicalSourcing: "medium" },
-    { company: "Panasonic", scope1: 2.2, scope2: 4.9, scope3: 12.1, waterRisk: "low", netZeroTarget: "2030 (ops)", ethicalSourcing: "low" },
-  ],
+  esg: [], // no sourced emissions figures yet (#96)
   geo: [
     { country: "China", flag: "🇨🇳", tension: null, role: "Cell mfg (~75%), graphite, refining dominance", chokepoints: ["South China Sea", "Strait of Malacca"] },
     { country: "DR Congo", flag: "🇨🇩", tension: null, role: "Cobalt mining (~74% global)", chokepoints: [] },

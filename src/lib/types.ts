@@ -316,13 +316,14 @@ export interface RawMaterial {
   strategicImportance?: number;
   strategicLabel?: string;
   globalProduction?: string;
-  importReliance?: number;
+  topProducerShare?: number;   // share of the largest producer country (%)
   shortageStatus?: string;
   recyclability?: string;
   alternatives?: string[];
   environmentalConcern?: string;
   exportRestrictions?: MaterialRestriction[];
-  priceHistory?: MaterialPricePoint[];
+  priceHistory?: MaterialPricePoint[];   // only from a dated price source (none yet, #96)
+  priceSource?: string;                  // "curated estimate, undated" unless a priced source is named
 }
 export type ShipMode = "sea" | "air" | "rail";
 export interface TradeShipment {

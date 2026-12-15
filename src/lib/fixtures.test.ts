@@ -70,7 +70,7 @@ for (const i of INDUSTRIES) {
     for (const s of F.getShipments(i)) assert.ok(RISK.includes(s.risk), s.lane);
     for (const e of F.getSupplierEdges(i)) assert.ok(e.risk === undefined && [1, 2, 3].includes(e.tier), `${e.supplier}->${e.buyer}`);
     for (const p of F.getPolicies(i)) assert.ok(p.title, "policy title");
-    assert.ok(F.getEsgProfiles(i).length > 0);
+    assert.equal(F.getEsgProfiles(i).length, 0); // unsourced emissions removed (#96)
     assert.ok(F.getGeoRisks(i).length > 0);
   });
 

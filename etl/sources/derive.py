@@ -164,66 +164,53 @@ def build_compare_radar(companies: list[dict], scores: dict) -> dict:
             "source": "Composite risk sub-scores (scores dataset): WGI, filings, NVD, supplier graph"}
 
 
-# Major manufacturing/consuming hubs per industry — the destination column of the
-# sourcing sankey. Weights are the rough share of downstream manufacturing.
-CONSUMER_HUBS = {
-    "semiconductor": {"Taiwan": 30, "China": 25, "South Korea": 22, "USA": 15, "Japan": 8},
-    "battery": {"China": 42, "USA": 20, "South Korea": 16, "Germany": 12, "Japan": 10},
-    "ai": {"USA": 45, "China": 25, "Taiwan": 12, "South Korea": 10, "Europe": 8},
-}
-
-
-# Rough global annual trade value ($B/yr) per material, used to give the derived
-# material shipping lanes plausible relative magnitudes. Estimates, not exact.
-TRADE_VALUE_B = {
-    "Polysilicon": 8, "Gallium": 1.5, "Germanium": 1, "Rare Earths": 10,
-    "Palladium": 22, "Tungsten": 4, "Neon Gas": 1, "Photoresist": 6,
-    "Lithium": 40, "Cobalt": 15, "Nickel": 30, "Graphite": 5, "Manganese": 8,
-    "HBM Memory": 60, "GPUs": 120, "CoWoS Packaging": 30, "ABF Substrate": 8,
-}
-# Materials that move by air (gases, chemicals, finished components) vs by sea.
 AIR_CATEGORIES = {"Process Gas", "Chemical", "Component", "Accelerator"}
 SKIP_CATEGORIES = {"Utility"}  # not physically shipped (e.g. grid power)
 
 
-def build_material_lanes(materials: list[dict], industry: str, geo: list[dict]) -> list[dict]:
-    """Producer country -> consuming hub shipping lanes for each raw material, so
-    the maritime chokepoint map can project every material's supply route. Top
-    producers by share; sea/air by category; volume from a trade-value estimate ×
-    producer share; risk from the producer's geopolitical tension + concentration."""
-    hubs = list((CONSUMER_HUBS.get(industry) or {"USA": 1, "China": 1}).keys())
-    tension = {g["country"]: g.get("tension", 0) for g in geo}
+def facility_hubs(facilities: list[dict], n: int = 5) -> list[tuple[str, int]]:
+    """Countries with the most tracked facilities in this industry: the consuming
+    end of a material route (#96). Replaces invented hub weights."""
+    count: dict[str, int] = {}
+    for f in facilities:
+        if f.get("country"):
+            count[f["country"]] = count.get(f["country"], 0) + 1
+    return sorted(count.items(), key=lambda kv: (-kv[1], kv[0]))[:n]
+
+
+def build_material_lanes(materials: list[dict], facilities: list[dict], geo: list[dict]) -> list[dict]:
+    """Producer country -> the industry's main facility country, per material, so
+    the chokepoint map can project each supply route (#96). Producers and shares
+    come from the materials dataset (UN Comtrade where mapped, else curated);
+    the destination is the country with the most tracked facilities that is not
+    the producer. No trade value is attached: there is no per-route source."""
+    hubs = [c for c, _ in facility_hubs(facilities)] or ["USA"]
+    tension = {g["country"]: g.get("tension") for g in geo}
     lanes: list[dict] = []
     for m in materials:
         cat = m.get("category", "")
         if cat in SKIP_CATEGORIES:
             continue
         mode = "air" if cat in AIR_CATEGORIES else "sea"
-        tv = TRADE_VALUE_B.get(m["name"], 3.0)
         conc = m.get("concentration") or 0
         for p in sorted(m.get("topProducers", []), key=lambda x: -x["share"])[:2]:
             origin = p["country"]
             dest = next((h for h in hubs if h != origin), hubs[0])
-            val = tv * p["share"] / 100.0
-            t = tension.get(origin, 0)
+            t = tension.get(origin) or 0
             risk = "high" if t >= 70 or conc >= 85 else "medium" if t >= 45 or conc >= 70 else "low"
-            vol = f"${val:.1f}B/yr" if val >= 1 else f"${round(val * 1000)}M/yr"
             lanes.append({
                 "lane": f"{origin} → {dest}", "origin": origin, "destination": dest,
-                "mode": mode, "commodity": m["name"], "volume": vol, "tariff": "—", "risk": risk,
+                "mode": mode, "commodity": m["name"], "volume": f"{p['share']}% of supply", "tariff": "—", "risk": risk,
+                "basis": "producer share; destination = country with most tracked facilities",
             })
     return lanes
 
 
-def build_material_sankey(materials: list[dict], industry: str) -> dict:
-    """Origin country -> raw material -> destination, built from the SAME curated
-    `materials.topProducers` the Raw Materials page uses, so producer shares are
-    identical across both views. Link value = share of supply (%)."""
-    hubs = CONSUMER_HUBS.get(industry) or {"USA": 40, "China": 30, "Europe": 30}
-    hub_total = sum(hubs.values()) or 1
-    mats = [m for m in materials if m.get("topProducers")]
-    mats.sort(key=lambda m: -(m.get("concentration") or 0))
-
+def build_material_sankey(materials: list[dict]) -> dict:
+    """Producer country -> material, link value = share of supply (%), from the
+    same materials dataset the Raw Materials page uses (#96). The old consumer
+    column split supply by invented hub weights and is gone."""
+    mats = sorted((m for m in materials if m.get("topProducers")), key=lambda m: -(m.get("concentration") or 0))
     nodes: list[dict] = []
     index: dict[str, int] = {}
 
@@ -233,16 +220,8 @@ def build_material_sankey(materials: list[dict], industry: str) -> dict:
             nodes.append({"name": name})
         return index[name]
 
-    links: list[dict] = []
-    for m in mats:
-        mi = node(m["name"])
-        total = 0.0
-        for p in m["topProducers"]:
-            links.append({"source": node(p["country"]), "target": mi, "value": p["share"]})
-            total += p["share"]
-        # split the material's tracked inflow across the consuming hubs
-        for hub, w in hubs.items():
-            links.append({"source": mi, "target": node(hub + " "), "value": round(total * w / hub_total, 1)})
+    links = [{"source": node(p["country"]), "target": node(m["name"]), "value": p["share"]}
+             for m in mats for p in m["topProducers"]]
     return {"nodes": nodes, "links": links, "unit": "% of supply"}
 
 
@@ -265,8 +244,8 @@ def run(industry: str = "semiconductor") -> dict:
     comp = next((x for x in cr["series"] if x["entity"] == "Sector Composite"), None)
     out["radar"] = comp["axes"] if comp else []
     if materials:
-        out["sankey"] = build_material_sankey(materials, industry)
-        out["materialLanes"] = build_material_lanes(materials, industry, geo)
+        out["sankey"] = build_material_sankey(materials)
+        out["materialLanes"] = build_material_lanes(materials, read_dataset(industry, "facilities") or [], geo)
     # Merge a live market snapshot into the (otherwise curated) marketIntel so the
     # Market Intelligence page shows real quotes, not just static inventory data.
     snapshot = build_market_snapshot(companies)
