@@ -15,7 +15,7 @@ import entities
 import real_loader
 from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
                      sec_facts, sec_patents, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
-                     risks, scores, supplier_intel, materials_intel, summary, derive, wits_tariff, registry)
+                     risks, scores, supplier_intel, materials_intel, summary, derive, wits_tariff, census_trade, registry)
 
 ROOT = Path(__file__).resolve().parent.parent
 INDUSTRIES = ["semiconductor", "ai", "battery"]
@@ -34,8 +34,8 @@ def sources_for(industry: str):
     common_tail = [news_enrich, cyber, risks, scores, supplier_intel, materials_intel, summary]
     if industry == "semiconductor":
         return [patentsview, yahoo, wikidata, comtrade, gdelt, gdelt_relationships, company_news, sec, sec_facts, sec_patents, yahoo_facts, quarterly,
-                opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, *common_tail, derive, wits_tariff]
-    return [yahoo, wikidata, comtrade, gdelt, gdelt_relationships, company_news, sec, sec_facts, sec_patents, yahoo_facts, quarterly, opendart, fedreg, holdings, deals, geo_wgi, thoth_posture, *common_tail, derive, wits_tariff]
+                opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, *common_tail, derive, wits_tariff, census_trade]
+    return [yahoo, wikidata, comtrade, gdelt, gdelt_relationships, company_news, sec, sec_facts, sec_patents, yahoo_facts, quarterly, opendart, fedreg, holdings, deals, geo_wgi, thoth_posture, *common_tail, derive, wits_tariff, census_trade]
 
 
 @task(retries=1, retry_delay_seconds=2)

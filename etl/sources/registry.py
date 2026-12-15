@@ -19,6 +19,7 @@ SOURCES = [
     ("Eastmoney announcements", "China A-share / HK filing index: deals and company news", 24, ["deals", "companyNews"], None, "feed"),
     ("UN Comtrade", "Bilateral trade lanes; producer shares for mapped HS codes", 24 * 30, ["shipments"], None, "feed"),
     ("World Bank WITS (TRAINS)", "Applied MFN import tariffs on trade routes", 24 * 30, ["shipments", "materialLanes"], None, "feed"),
+    ("US Census Bureau (foreign trade)", "Monthly US goods trade with each key country", 24 * 7, ["usTrade"], None, "feed"),
     ("GDELT DOC", "Global news by company", 24, ["news", "companyNews"], None, "feed"),
     ("GDELT Cloud", "Supplier / customer links stated in SEC filings", 24 * 7, ["filingRelationships"], "GDELT_CLOUD_API_KEY", "feed"),
     ("Hacker News (Algolia)", "Tech-press news for private AI companies", 24, ["companyNews"], None, "feed"),

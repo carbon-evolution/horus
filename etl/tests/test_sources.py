@@ -1268,3 +1268,19 @@ def test_wits_tariff_label():
     assert W.label("Germany", "Cobalt", look) == "3.7% MFN (EU 2023)" and calls[-1] == ("918", "810520")
     assert W.label("Taiwan", "Lithium", look).endswith("(Taiwan 2023)") and calls[-1][0] == "158"
     assert W.label("Atlantis", "Lithium", look) == "—" and W.label("USA", "CoWoS Packaging", look) == "—"
+
+
+def test_census_trade_parse_and_summary():
+    from sources import census_trade as C
+    page = ("<table><tr><th>Month</th><th>Exports</th><th>Imports</th><th>Balance</th></tr>"
+            + "".join(f"<tr><td>{m}  2025</td><td>1,000.0</td><td>3,000.5</td><td>-2,000.5</td></tr>"
+                      for m in ["January", "February", "March", "April", "May", "June", "July", "August",
+                                "September", "October", "November", "December"])
+            + "<tr><td>TOTAL  2025</td><td>12,000.0</td><td>36,006.0</td><td>-24,006.0</td></tr>"
+            + "<tr><td>January   2026</td><td>8,329.1</td><td>21,057.9</td><td>-12,728.8</td></tr>"
+            + "<tr><td>TOTAL  2026</td><td>8,329.1</td><td>21,057.9</td><td>-12,728.8</td></tr></table>")
+    p = C.parse(page)
+    assert p["months"][-1] == {"month": "2026-01", "exports": 8329.1, "imports": 21057.9, "balance": -12728.8}
+    s = C.summarize("China", p)
+    assert s["lastFullYear"] == 2025 and s["yearTotals"]["balance"] == -24006.0   # 2026 is partial
+    assert s["latestMonth"] == "2026-01" and s["url"].endswith("c5700.html") and len(s["months"]) == 13

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useIndustry } from "@/lib/industry-context";
-import { INDUSTRY_LABEL, type ShipMode, type SankeyData, type TradeShipment } from "@/lib/types";
+import { INDUSTRY_LABEL, type ShipMode, type SankeyData, type TradeShipment, type UsTradeCountry } from "@/lib/types";
 import { chokepointsForLane } from "@/lib/maritime";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -9,6 +9,7 @@ import { StatTile } from "@/components/ui/StatTile";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { RawMaterialsSankey } from "@/components/dashboard/RawMaterialsSankey";
 import { Icon } from "@/components/Icon";
+import { UsTradePanel } from "@/components/supply/UsTradePanel";
 
 const MODE_ICON: Record<ShipMode, string> = { sea: "Ship", air: "Plane", rail: "Train" };
 
@@ -34,7 +35,7 @@ function tradeStats(sankey: SankeyData, shipments: TradeShipment[]) {
   return { materialCount, topDep, highRisk, lanes: shipments.length };
 }
 
-export function TradeView({ sankey, shipments, companySankey, materialLanes }: { sankey: SankeyData; shipments: TradeShipment[]; companySankey: SankeyData; materialLanes: TradeShipment[] }) {
+export function TradeView({ sankey, shipments, companySankey, materialLanes, usTrade = [] }: { sankey: SankeyData; shipments: TradeShipment[]; companySankey: SankeyData; materialLanes: TradeShipment[]; usTrade?: UsTradeCountry[] }) {
   const industry = useIndustry();
   const stats = tradeStats(sankey, shipments);
   const [flowTab, setFlowTab] = useState<"country" | "company">("country");
@@ -158,6 +159,7 @@ export function TradeView({ sankey, shipments, companySankey, materialLanes }: {
           </table>
         </Panel>
       )}
+      <UsTradePanel rows={usTrade} />
     </div>
   );
 }
