@@ -46,11 +46,18 @@ ALIASES = {
     "contemporary amperex": "CATL",
 }
 _SUFFIX = re.compile(r"[\s,]+(inc\.?|corp\.?|corporation|co\.?,? ltd\.?|co\.?|ltd\.?|limited|plc|n\.v\.|"
-                     r"s\.a\.|ag|se|holdings?|group|/[a-z]{2}/)$", re.I)
+                     r"s\.a\.|l\.?p\.?|ag|se|holdings?|group|/[a-z]{2}/)$", re.I)
 
 
-def _cache_name(company_id: str) -> str:
-    return f"gdelt_rel_{company_id}"
+def _cache_name(company_id: str, alias: str | None = None) -> str:
+    return f"gdelt_rel_{company_id}" + (f"_{re.sub(r'[^a-z0-9]+', '_', alias.lower()).strip('_')}" if alias else "")
+
+
+def _queries(company: dict) -> list[tuple[str, str]]:
+    """(name to query, cache name) for the company and each seed alias: filings may
+    name an operating company instead of the parent (#78: Alphabet -> Google LLC)."""
+    return [(company["name"], _cache_name(company["id"]))] + \
+        [(a, _cache_name(company["id"], a)) for a in company.get("aliases") or []]
 
 
 def _words(name: str, text: str) -> bool:
@@ -64,10 +71,11 @@ def display_name(raw: str, ents: list[dict]) -> str:
     for alias, name in ALIASES.items():
         if alias in low:
             return name
-    # Longest whole-word match wins ("SAMSUNG SDI CO" -> Samsung SDI, not Samsung).
-    hits = [e["name"] for e in ents if _words(e["name"], low)]
+    # Longest whole-word match of a tracked name or seed alias wins
+    # ("SAMSUNG SDI CO" -> Samsung SDI, not Samsung; "Google LLC" -> Alphabet).
+    hits = [(len(n), e["name"]) for e in ents for n in [e["name"], *(e.get("aliases") or [])] if _words(n, low)]
     if hits:
-        return max(hits, key=len)
+        return max(hits)[1]
     name = raw.strip()
     for _ in range(3):
         name = _SUFFIX.sub("", name).strip(" ,.")
@@ -106,19 +114,26 @@ def normalize(rows: list[dict], company: dict, ents: list[dict]) -> list[dict]:
 
 
 def fetch(company: dict, http_get=None) -> list[dict]:
+    """Rows for the company's name and each alias, concatenated (normalize dedupes)."""
     kw = {"http_get": http_get} if http_get else {}
-    body = gdelt_cloud.paid_get(URL.format(quote(company["name"], safe="")),
-                                {"limit": LIMIT, "relationship": "customer,supplier"},
-                                _cache_name(company["id"]), CACHE_DAYS * 24, -(-LIMIT // 25), **kw)
-    data = body.get("data") or {}
-    rel = data.get("relationships") if isinstance(data, dict) else None
-    return (rel or {}).get("items") or []
+    rows: list[dict] = []
+    for query, cache in _queries(company):
+        body = gdelt_cloud.paid_get(URL.format(quote(query, safe="")),
+                                    {"limit": LIMIT, "relationship": "customer,supplier"},
+                                    cache, CACHE_DAYS * 24, -(-LIMIT // 25), **kw)
+        data = body.get("data") or {}
+        rel = data.get("relationships") if isinstance(data, dict) else None
+        rows += (rel or {}).get("items") or []
+    return rows
 
 
 def _is_cached(company: dict) -> bool:
     import time
-    p = gdelt_cloud.CACHE_DIR / f"{_cache_name(company['id'])}.json"
-    return p.exists() and time.time() - p.stat().st_mtime < CACHE_DAYS * 86400
+    for _, cache in _queries(company):
+        p = gdelt_cloud.CACHE_DIR / f"{cache}.json"
+        if not (p.exists() and time.time() - p.stat().st_mtime < CACHE_DAYS * 86400):
+            return False
+    return True
 
 
 def all_tracked() -> list[dict]:

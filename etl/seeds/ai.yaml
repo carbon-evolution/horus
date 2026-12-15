@@ -4,7 +4,7 @@
 industry: ai
 companies:
   - { id: microsoft,   name: Microsoft,    ticker: MSFT,  cik: "0000789019", qid: Q2283 }
-  - { id: alphabet,    name: Alphabet,     ticker: GOOGL, cik: "0001652044", qid: Q20800404 }
+  - { id: alphabet,    name: Alphabet,     ticker: GOOGL, cik: "0001652044", qid: Q20800404, aliases: [Google] }  # filings name Google LLC (#78)
   - { id: amazon,      name: Amazon,       ticker: AMZN,  cik: "0001018724", qid: Q3884 }
   - { id: meta,        name: Meta,         ticker: META,  cik: "0001326801", qid: Q380 }
   - { id: openai,      name: OpenAI,       ticker: null,  cik: null,         qid: Q21708200 }
