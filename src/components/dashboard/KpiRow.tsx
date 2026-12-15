@@ -15,6 +15,7 @@ export function KpiRow({ kpis }: { kpis: Kpi[] }) {
           <div className="min-w-0">
             <div className="text-lg font-bold leading-none">{k.value}</div>
             <div className="mt-1 text-[11px] leading-tight text-[var(--text-dim)]">{k.label}</div>
+            {k.sub && <div className="mt-0.5 text-[9px] leading-tight text-[var(--text-faint)]">{k.sub}</div>}
           </div>
         </div>
       ))}

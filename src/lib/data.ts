@@ -8,13 +8,13 @@ import type { Industry, IndustryData } from "@/lib/types";
 
 const semiconductor: IndustryData = {
   kpis: [
-    { label: "Companies Tracked", value: "10", icon: "Building2", accent: "#3b82f6" },
-    { label: "Suppliers & Vendors Monitored", value: "2,543", icon: "Users", accent: "#a78bfa" },
-    { label: "Facilities Worldwide", value: "1,246", icon: "Factory", accent: "#22d3ee" },
-    { label: "Raw Materials Tracked", value: "3,782", icon: "Boxes", accent: "#f59e0b" },
-    { label: "Countries Monitored", value: "127", icon: "Globe", accent: "#34d399" },
-    { label: "Policy & Regulatory Updates", value: "68", icon: "Scale", accent: "#f472b6" },
-    { label: "News Impacting Markets", value: "152", icon: "Newspaper", accent: "#60a5fa" },
+    { label: "Companies Tracked", value: "—", icon: "Building2", accent: "#3b82f6" },
+    { label: "Suppliers & Vendors Monitored", value: "—", icon: "Users", accent: "#a78bfa" },
+    { label: "Facilities Worldwide", value: "—", icon: "Factory", accent: "#22d3ee" },
+    { label: "Raw Materials Tracked", value: "—", icon: "Boxes", accent: "#f59e0b" },
+    { label: "Countries Monitored", value: "—", icon: "Globe", accent: "#34d399" },
+    { label: "Policy & Regulatory Updates", value: "—", icon: "Scale", accent: "#f472b6" },
+    { label: "News Impacting Markets", value: "—", icon: "Newspaper", accent: "#60a5fa" },
   ],
   companies: [
     { id: "nvidia", name: "NVIDIA", ticker: "NVDA", marketCap: "$2.31T", price: "934.89", change24h: 2.35, changeYtd: 89.45 },
@@ -138,13 +138,7 @@ const semiconductor: IndustryData = {
     { name: "Shin-Etsu Chemical", category: "Materials", spend: "$7.1B", risk: "low" },
     { name: "SUMCO", category: "Materials", spend: "$6.3B", risk: "medium" },
   ],
-  research: [
-    { company: "NVIDIA", rndExpense: "$8.67B", rndPctRevenue: "19.8%", patents: "1,867" },
-    { company: "TSMC", rndExpense: "$7.23B", rndPctRevenue: "8.6%", patents: "2,615" },
-    { company: "Samsung", rndExpense: "$22.1B", rndPctRevenue: "9.6%", patents: "7,123" },
-    { company: "Intel", rndExpense: "$16.0B", rndPctRevenue: "32.1%", patents: "4,193" },
-    { company: "Qualcomm", rndExpense: "$6.42B", rndPctRevenue: "24.3%", patents: "2,341" },
-  ],
+  research: [],
   companyMeta: {
     nvidia: { ceo: "Jensen Huang", hq: "Santa Clara, USA", employees: "29,600", founded: "1993", description: "Designs GPUs and accelerated-computing platforms powering AI, gaming, and datacenters.", healthScore: 94, exposure: "medium", segments: [{ name: "Data Center", share: 78 }, { name: "Gaming", share: 17 }, { name: "Pro Viz / Auto", share: 5 }] },
     tsmc: { ceo: "C.C. Wei", hq: "Hsinchu, Taiwan", employees: "73,000", founded: "1987", description: "World's largest dedicated semiconductor foundry, producing advanced logic for fabless designers.", healthScore: 88, exposure: "high", segments: [{ name: "HPC", share: 46 }, { name: "Smartphone", share: 33 }, { name: "IoT / Auto", share: 21 }] },
@@ -161,13 +155,13 @@ const semiconductor: IndustryData = {
 
 const ai: IndustryData = {
   kpis: [
-    { label: "Companies Tracked", value: "10", icon: "Building2", accent: "#3b82f6" },
-    { label: "Suppliers & Vendors Monitored", value: "1,884", icon: "Users", accent: "#a78bfa" },
-    { label: "Facilities Worldwide", value: "612", icon: "Factory", accent: "#22d3ee" },
-    { label: "Raw Materials Tracked", value: "1,204", icon: "Boxes", accent: "#f59e0b" },
-    { label: "Countries Monitored", value: "84", icon: "Globe", accent: "#34d399" },
-    { label: "Policy & Regulatory Updates", value: "91", icon: "Scale", accent: "#f472b6" },
-    { label: "News Impacting Markets", value: "203", icon: "Newspaper", accent: "#60a5fa" },
+    { label: "Companies Tracked", value: "—", icon: "Building2", accent: "#3b82f6" },
+    { label: "Suppliers & Vendors Monitored", value: "—", icon: "Users", accent: "#a78bfa" },
+    { label: "Facilities Worldwide", value: "—", icon: "Factory", accent: "#22d3ee" },
+    { label: "Raw Materials Tracked", value: "—", icon: "Boxes", accent: "#f59e0b" },
+    { label: "Countries Monitored", value: "—", icon: "Globe", accent: "#34d399" },
+    { label: "Policy & Regulatory Updates", value: "—", icon: "Scale", accent: "#f472b6" },
+    { label: "News Impacting Markets", value: "—", icon: "Newspaper", accent: "#60a5fa" },
   ],
   companies: [
     { id: "microsoft", name: "Microsoft", ticker: "MSFT", marketCap: "$3.11T", price: "418.32", change24h: 0.92, changeYtd: 22.14 },
@@ -276,24 +270,18 @@ const ai: IndustryData = {
     { name: "Dell", category: "Systems", spend: "$6.7B", risk: "low" },
     { name: "Vertiv", category: "Cooling/Power", spend: "$4.3B", risk: "low" },
   ],
-  research: [
-    { company: "Alphabet", rndExpense: "$45.4B", rndPctRevenue: "13.8%", patents: "9,842" },
-    { company: "Microsoft", rndExpense: "$29.5B", rndPctRevenue: "12.0%", patents: "8,912" },
-    { company: "Meta", rndExpense: "$38.4B", rndPctRevenue: "24.6%", patents: "3,204" },
-    { company: "NVIDIA", rndExpense: "$8.67B", rndPctRevenue: "19.8%", patents: "1,867" },
-    { company: "AMD", rndExpense: "$6.1B", rndPctRevenue: "24.4%", patents: "2,410" },
-  ],
+  research: [],
 };
 
 const battery: IndustryData = {
   kpis: [
-    { label: "Companies Tracked", value: "10", icon: "Building2", accent: "#3b82f6" },
-    { label: "Suppliers & Vendors Monitored", value: "1,320", icon: "Users", accent: "#a78bfa" },
-    { label: "Facilities Worldwide", value: "884", icon: "Factory", accent: "#22d3ee" },
-    { label: "Raw Materials Tracked", value: "2,140", icon: "Boxes", accent: "#f59e0b" },
-    { label: "Countries Monitored", value: "96", icon: "Globe", accent: "#34d399" },
-    { label: "Policy & Regulatory Updates", value: "77", icon: "Scale", accent: "#f472b6" },
-    { label: "News Impacting Markets", value: "118", icon: "Newspaper", accent: "#60a5fa" },
+    { label: "Companies Tracked", value: "—", icon: "Building2", accent: "#3b82f6" },
+    { label: "Suppliers & Vendors Monitored", value: "—", icon: "Users", accent: "#a78bfa" },
+    { label: "Facilities Worldwide", value: "—", icon: "Factory", accent: "#22d3ee" },
+    { label: "Raw Materials Tracked", value: "—", icon: "Boxes", accent: "#f59e0b" },
+    { label: "Countries Monitored", value: "—", icon: "Globe", accent: "#34d399" },
+    { label: "Policy & Regulatory Updates", value: "—", icon: "Scale", accent: "#f472b6" },
+    { label: "News Impacting Markets", value: "—", icon: "Newspaper", accent: "#60a5fa" },
   ],
   companies: [
     { id: "catl", name: "CATL", ticker: "300750.SZ", marketCap: "$130.4B", price: "25.60", change24h: 1.02, changeYtd: 14.32 },
@@ -406,13 +394,7 @@ const battery: IndustryData = {
     { name: "Umicore", category: "Cathode", spend: "$4.1B", risk: "medium" },
     { name: "POSCO Future M", category: "Anode/Cathode", spend: "$3.6B", risk: "low" },
   ],
-  research: [
-    { company: "CATL", rndExpense: "$2.5B", rndPctRevenue: "4.5%", patents: "6,120" },
-    { company: "BYD", rndExpense: "$3.9B", rndPctRevenue: "4.6%", patents: "8,410" },
-    { company: "Tesla", rndExpense: "$4.0B", rndPctRevenue: "4.1%", patents: "1,940" },
-    { company: "LG Energy", rndExpense: "$0.9B", rndPctRevenue: "3.8%", patents: "2,780" },
-    { company: "Samsung SDI", rndExpense: "$0.8B", rndPctRevenue: "4.4%", patents: "3,010" },
-  ],
+  research: [],
 };
 
 export const DATA: Record<Industry, IndustryData> = { semiconductor, ai, battery };

@@ -22,7 +22,7 @@ def normalize_patents(company: str, total: int, cpc_counts: dict[str, int]) -> d
     return {
         "company": company,
         "total": total,
-        "pending": max(1, round(total * 0.18)),  # applications endpoint is a later add
+        "pending": None,  # not estimated: needs the applications endpoint (#90)
         "categories": [{"name": name, "count": n} for name, n in top3],
     }
 

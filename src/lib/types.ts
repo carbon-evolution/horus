@@ -14,6 +14,7 @@ export interface Kpi {
   value: string;
   icon: string; // lucide icon name
   accent: string; // hex
+  sub?: string; // what the count counts (#90)
 }
 
 export interface Company {
@@ -240,7 +241,7 @@ export interface PatentCategory {
 export interface PatentRow {
   company: string;
   total: number;
-  pending: number;
+  pending: number | null; // null until the applications endpoint is used (#90)
   categories: PatentCategory[];
 }
 
@@ -396,7 +397,9 @@ export interface MarketSnapshot {
   leaders: MarketLeader[];     // largest by market cap, with cap share
 }
 export interface MarketIntel {
-  inventoryRatio: { period: string; value: number }[]; // days of inventory
+  inventoryRatio: { period: string; value: number; companies?: number }[]; // median days of inventory (#90)
+  inventorySource?: string | null;
+  inventoryMethod?: string | null;
   leadTimes: { component: string; weeks: number; delta: number }[]; // delta vs prior quarter
   utilization: { segment: string; pct: number }[];
   marketSnapshot?: MarketSnapshot; // live, derived from company quotes

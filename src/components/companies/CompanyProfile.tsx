@@ -332,7 +332,7 @@ export function CompanyProfile({
             <div>
               <div className="flex items-baseline gap-4">
                 <div><div className="text-xl font-bold">{patent.total.toLocaleString()}</div><div className="text-[10px] text-[var(--text-faint)]">Total</div></div>
-                <div><div className="text-xl font-bold">{patent.pending.toLocaleString()}</div><div className="text-[10px] text-[var(--text-faint)]">Pending</div></div>
+                <div><div className="text-xl font-bold">{patent.pending != null ? patent.pending.toLocaleString() : "—"}</div><div className="text-[10px] text-[var(--text-faint)]">Pending</div></div>
               </div>
               <div className="mt-3 space-y-2">
                 {patent.categories.map((c) => {
