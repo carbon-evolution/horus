@@ -20,7 +20,7 @@ const semiconductor: SupplyBlock = {
     { buyer: "Samsung", supplier: "Applied Materials", tier: 1, material: "Deposition" },
     { buyer: "Apple", supplier: "TSMC", tier: 1, material: "Advanced Logic" },
     { buyer: "ASML", supplier: "Zeiss", tier: 2, material: "EUV Optics" },
-    { buyer: "ASML", supplier: "Cymer", tier: 2, material: "Light Sources" },
+    { buyer: "ASML", supplier: "Cymer", tier: 2, material: "Light Sources (ASML subsidiary)" },
     { buyer: "Micron", supplier: "Tokyo Electron", tier: 1, material: "Etch" },
   ],
   materials: [
@@ -79,7 +79,7 @@ const battery: SupplyBlock = {
     { buyer: "LG Energy", supplier: "POSCO Future M", tier: 1, material: "Cathode" },
     { buyer: "CATL", supplier: "Glencore", tier: 2, material: "Cobalt" },
     { buyer: "BYD", supplier: "Ganfeng Lithium", tier: 1, material: "Lithium" },
-    { buyer: "LG Energy", supplier: "GM", tier: 1, material: "JV Offtake" },
+    { buyer: "GM", supplier: "LG Energy", tier: 1, material: "Cells (Ultium Cells JV)" },
     { buyer: "Panasonic", supplier: "Sumitomo", tier: 2, material: "Nickel" },
     { buyer: "Samsung SDI", supplier: "Umicore", tier: 1, material: "Cathode" },
     { buyer: "CATL", supplier: "Huayou Cobalt", tier: 2, material: "Nickel/Cobalt" },

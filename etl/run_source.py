@@ -5,12 +5,12 @@ import real_loader
 import warm
 from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
                      sec_facts, sec_patents, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
-                     risks, scores, supplier_intel, materials_intel, summary, derive, wits_tariff, census_trade, wto_qr, wto_eping, registry)
+                     risks, scores, supplier_intel, materials_intel, summary, derive, wits_tariff, census_trade, wto_qr, wto_eping, sec_edges, registry)
 
 SOURCES = {m.__name__.rsplit(".", 1)[-1]: m
            for m in (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
                      sec_facts, sec_patents, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
-                     risks, scores, supplier_intel, materials_intel, summary, derive, wits_tariff, census_trade, wto_qr, wto_eping, registry)}
+                     risks, scores, supplier_intel, materials_intel, summary, derive, wits_tariff, census_trade, wto_qr, wto_eping, sec_edges, registry)}
 
 
 def main() -> int:

@@ -288,6 +288,12 @@ export interface SupplierEdge {
   material: string;
   risk?: RiskLevel | null;   // the supplier's computed risk band (#94)
   source?: string;           // "curated"
+  verification?: EdgeVerification;   // etl/sources/sec_edges.py (#110)
+}
+export interface EdgeEvidence { filer: string; names: string; form: string; date: string; url: string }
+export interface EdgeVerification {
+  status: "named in filing" | "not named in filings" | "no SEC filer" | "check failed";
+  evidence: EdgeEvidence[];
 }
 // Supplier/customer stated in an SEC filing (etl/sources/gdelt_relationships.py, #74).
 export interface FilingRelationship {
