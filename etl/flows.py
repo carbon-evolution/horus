@@ -13,7 +13,7 @@ import seed_loader
 import warm
 import entities
 import real_loader
-from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, sec,
+from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, sec,
                      sec_facts, opendart, nvd, fedreg, holdings, news_enrich, cyber,
                      risks, scores, supplier_intel, materials_intel, facility_intel, summary, derive)
 
@@ -32,9 +32,9 @@ def sources_for(industry: str):
     # geo/edges) -> scores (needs cyber/esg/geo/edges) -> summary (needs scores/risks).
     common_tail = [news_enrich, cyber, risks, scores, supplier_intel, materials_intel, summary]
     if industry == "semiconductor":
-        return [patentsview, yahoo, wikidata, comtrade, gdelt, sec, sec_facts, yahoo_facts,
+        return [patentsview, yahoo, wikidata, comtrade, gdelt, gdelt_relationships, sec, sec_facts, yahoo_facts,
                 opendart, nvd, fedreg, holdings, *common_tail, derive]
-    return [yahoo, comtrade, gdelt, sec, sec_facts, yahoo_facts, opendart, fedreg, holdings, *common_tail, derive]
+    return [yahoo, comtrade, gdelt, gdelt_relationships, sec, sec_facts, yahoo_facts, opendart, fedreg, holdings, *common_tail, derive]
 
 
 @task(retries=1, retry_delay_seconds=2)

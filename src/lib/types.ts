@@ -216,6 +216,18 @@ export interface SupplierEdge {
   spend: string;
   risk: RiskLevel;
 }
+// Supplier/customer stated in an SEC filing (etl/sources/gdelt_relationships.py, #74).
+export interface FilingRelationship {
+  company: string;
+  counterpart: string;
+  side: "upstream" | "downstream";
+  statedBy: "company" | "counterpart"; // whose filing states it
+  document: string;                    // e.g. "10-K Item 1 (Business)"
+  url?: string | null;                 // EDGAR filing index
+  lastSeen?: string | null;
+  confidence: number;
+  source: string;
+}
 export interface ProducerShare {
   country: string;
   share: number; // % of global output

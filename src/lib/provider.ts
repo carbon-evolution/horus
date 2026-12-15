@@ -2,6 +2,7 @@ import "server-only";
 import { readDataset } from "@/lib/db";
 import { INDUSTRIES } from "@/lib/types";
 import type {
+  FilingRelationship,
   Industry, Company, CompanyMeta, FinancialTTMPoint, FinancialSeriesPoint,
   PatentRow, Facility, NewsItem, Deal, Supplier, ResearchRow, RadarAxis,
   SankeyData, Kpi, SupplierEdge, SupplierProfile, RawMaterial, TradeShipment, GraphData,
@@ -24,6 +25,7 @@ export const getRadar = (i: Industry) => ds<RadarAxis[]>(i, "radar", []);
 export const getSankey = (i: Industry) => ds<SankeyData>(i, "sankey", { nodes: [], links: [] });
 export const getFinancialsSnapshot = (i: Industry) => ds<FinancialSeriesPoint[]>(i, "financials", []);
 export const getSupplierEdges = (i: Industry) => ds<SupplierEdge[]>(i, "supplierEdges", []);
+export const getFilingRelationships = (i: Industry) => ds<FilingRelationship[]>(i, "filingRelationships", []);
 export const getSupplierProfiles = (i: Industry) => ds<SupplierProfile[]>(i, "supplierProfiles", []);
 export const getMaterials = (i: Industry) => ds<RawMaterial[]>(i, "materials", []);
 export const getShipments = (i: Industry) => ds<TradeShipment[]>(i, "shipments", []);

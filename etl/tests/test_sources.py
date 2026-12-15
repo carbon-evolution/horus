@@ -640,3 +640,81 @@ def test_run_tops_up_a_thin_feed_from_the_next_source(monkeypatch):
     assert len(out) == 12 and heads.count("Cloud 1") == 1               # topped up, deduplicated
     assert heads[:3] == ["Cloud 2", "Cloud 1", "Cloud 0"]                 # newest first
     assert [n["id"] for n in out] == [f"n{i}" for i in range(1, 13)]
+
+
+# ── SEC-filing suppliers/customers via GDELT Cloud (#74) ──────────────
+import sources.gdelt_relationships as gr
+
+REL_ENTS = [{"id": "nvidia", "name": "NVIDIA"}, {"id": "tsmc", "name": "TSMC"}, {"id": "skhynix", "name": "SK hynix"}]
+NV = REL_ENTS[0]
+
+
+def _rel(name, rel, direction, conf=0.98, seen="2026-02-25", doc="10-K Item 1 (Business)"):
+    return {"name": name, "relationship": rel, "direction": direction, "confidence": conf,
+            "last_seen_date": seen, "source": {"document": doc, "url": "https://www.sec.gov/x"}}
+
+
+def test_relationship_direction_and_filtering():
+    rows = [_rel("TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD", "supplier", "out"),   # own filing: supplier
+            _rel("RAMBUS INC", "customer", "in"),                                    # their filing: NVIDIA is customer
+            _rel("Super Micro Computer, Inc.", "supplier", "in"),                    # their filing: NVIDIA supplies them
+            _rel("Dell Technologies Inc.", "customer", "out"),                       # own filing: customer
+            _rel("Anthropic, PBC", "partner", "in"),                                 # partner: dropped
+            _rel("Low Conf Corp", "supplier", "out", conf=0.75),                     # below floor: dropped
+            _rel("NVIDIA CORP", "supplier", "in")]                                   # itself: dropped
+    out = {(i["side"], i["counterpart"]): i for i in gr.normalize(rows, NV, REL_ENTS)}
+    assert set(out) == {("upstream", "TSMC"), ("upstream", "Rambus"),
+                        ("downstream", "Super Micro Computer"), ("downstream", "Dell Technologies")}
+    assert out[("upstream", "TSMC")]["statedBy"] == "company"
+    assert out[("upstream", "Rambus")]["statedBy"] == "counterpart"
+    assert out[("upstream", "TSMC")]["url"].startswith("https://www.sec.gov/")
+
+
+def test_relationship_names_and_dedupe():
+    assert gr.display_name("SK hynix Inc.", REL_ENTS) == "SK hynix"
+    assert gr.display_name("HP INC", REL_ENTS) == "HP"
+    assert gr.display_name("Hewlett Packard Enterprise Co", REL_ENTS) == "Hewlett Packard Enterprise"
+    rows = [_rel("Coherent Corp.", "supplier", "in", seen="2026-08-14"),
+            _rel("COHERENT CORP", "supplier", "in", seen="2025-01-01")]
+    out = gr.normalize(rows, NV, REL_ENTS)
+    assert len(out) == 1 and out[0]["lastSeen"] == "2026-08-14"       # newest kept
+
+
+def test_relationships_run_caps_new_calls_and_keeps_previous(monkeypatch, tmp_path):
+    monkeypatch.setattr(gr.gdelt_cloud, "CACHE_DIR", tmp_path)
+    ents = [{"id": f"c{i}", "name": f"Co{i}"} for i in range(4)]
+    monkeypatch.setattr(gr.entities, "load", lambda industry: ents)
+    called = []
+
+    def fetch(e):
+        called.append(e["name"])
+        return [_rel("Acme Parts Inc", "supplier", "out")]
+    prev = [{"company": "Co3", "counterpart": "Old Supplier", "side": "upstream"}]
+    items = gr.run("semiconductor", fetch_fn=fetch, previous=prev)["filingRelationships"]
+    assert called == ["Co0", "Co1"]                                   # at most 2 uncached per run
+    assert {(i["company"], i["counterpart"]) for i in items} == {("Co0", "Acme Parts"), ("Co1", "Acme Parts"),
+                                                                  ("Co3", "Old Supplier")}
+
+
+def test_relationships_run_stops_when_budget_spent(monkeypatch, tmp_path):
+    monkeypatch.setattr(gr.gdelt_cloud, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(gr.entities, "load", lambda industry: [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}])
+    called = []
+
+    def fetch(e):
+        called.append(e["name"])
+        raise gr.gdelt_cloud.Unavailable("QU budget reached (150/150)")
+    assert gr.run("ai", fetch_fn=fetch, previous=[])["filingRelationships"] == []
+    assert called == ["A"]                                            # no further attempts
+
+
+def test_relationships_fetch_uses_budgeted_cached_call(cloud_env):
+    calls = []
+
+    def http(params, key, url=None):
+        calls.append(url)
+        return _Resp(body={"success": True, "data": {"relationships": {"items": [_rel("TSMC", "supplier", "out")]}}}, cost=4)
+    assert gr.fetch(NV, http_get=http)[0]["name"] == "TSMC"
+    assert gr.fetch(NV, http_get=http)                                # 30-day cache: no second call
+    assert calls == ["https://gdeltcloud.com/api/v2/entities/NVIDIA/relationships"] and gr.LIMIT == 50
+    assert gr.gdelt_cloud.read_ledger()["used"] == 4
