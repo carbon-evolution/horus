@@ -8,6 +8,8 @@ import {
   INDUSTRY_LABEL,
   type Company,
   type CompanyMeta,
+  type FinancialHealth,
+  type FinancialCheck,
   type Facility,
   type FinancialTTMPoint,
   type NewsItem,
@@ -45,6 +47,8 @@ export function CompanyProfile({
   supplierEdges,
   filingRelationships = [],
   companyNews = [],
+  health = null,
+  check = null,
 }: {
   id: string;
   company: Company;
@@ -61,6 +65,8 @@ export function CompanyProfile({
   supplierEdges: SupplierEdge[];
   filingRelationships?: FilingRelationship[];
   companyNews?: NewsItem[];
+  health?: FinancialHealth | null;
+  check?: FinancialCheck | null;
 }) {
   const industry = useIndustry();
   const [allNewsShown, setAllNewsShown] = useState(false);
@@ -162,26 +168,37 @@ export function CompanyProfile({
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
         {/* financials TTM */}
-        <Panel title="Financial Trend (TTM, $B)" className="xl:col-span-2">
+        <Panel title="Quarterly Results ($B, USD)" className="xl:col-span-2">
           {ttm.length ? (
-            <ResponsiveContainer width="100%" height={260}>
-              <LineChart data={ttm} margin={{ top: 6, right: 12, bottom: 0, left: -14 }}>
-                <XAxis dataKey="period" tick={{ fill: "#8695ab", fontSize: 10 }} />
-                <YAxis tick={{ fill: "#5b6a80", fontSize: 10 }} />
-                <Tooltip contentStyle={{ background: "#0d1420", border: "1px solid #1e2a3d", borderRadius: 8, fontSize: 12 }} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Line type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="profit" stroke="#34d399" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="rnd" stroke="#f59e0b" strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
+            <>
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={ttm} margin={{ top: 6, right: 12, bottom: 0, left: -14 }}>
+                  <XAxis dataKey="period" tick={{ fill: "#8695ab", fontSize: 10 }} />
+                  <YAxis tick={{ fill: "#5b6a80", fontSize: 10 }} />
+                  <Tooltip
+                    contentStyle={{ background: "#0d1420", border: "1px solid #1e2a3d", borderRadius: 8, fontSize: 12 }}
+                    labelFormatter={(_, p) => {
+                      const q = p?.[0]?.payload as FinancialTTMPoint | undefined;
+                      return q ? `${q.period} · quarter ended ${q.end ?? "—"} · ${q.source ?? ""}` : "";
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Line type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={2} dot={{ r: 2 }} connectNulls />
+                  <Line type="monotone" dataKey="profit" name="net profit" stroke="#34d399" strokeWidth={2} dot={{ r: 2 }} connectNulls />
+                  <Line type="monotone" dataKey="rnd" name="R&D" stroke="#f59e0b" strokeWidth={2} dot={{ r: 2 }} connectNulls />
+                </LineChart>
+              </ResponsiveContainer>
+              <QuarterSources ttm={ttm} health={health} />
+            </>
           ) : (
-            <p className="text-sm text-[var(--text-faint)]">No financial series available.</p>
+            <p className="text-sm text-[var(--text-faint)]">
+              No reported quarterly results — {!company.ticker || ["—", "Private"].includes(company.ticker) ? "private company, no public filings" : "none published in a source we can read"}.
+            </p>
           )}
         </Panel>
 
         {/* segments */}
-        <Panel title="Revenue by Segment">
+        <Panel title={health ? "Financial Health & Segments" : "Revenue by Segment"}>
           <div className="space-y-3">
             {m.segments?.length ? (
               m.segments.map((s) => (
@@ -198,17 +215,16 @@ export function CompanyProfile({
             ) : (
               <p className="text-xs text-[var(--text-faint)]">Segment revenue is not in our sources for this company yet.</p>
             )}
-            {typeof m.healthScore === "number" && (
-            <div className="mt-4 flex items-center justify-between border-t border-[var(--panel-border)] pt-3 text-xs">
-              <span className="text-[var(--text-dim)]">Financial Health</span>
-              <span className="font-semibold" style={{ color: m.healthScore >= 80 ? "var(--risk-low)" : m.healthScore >= 60 ? "var(--risk-med)" : "var(--risk-high)" }}>
-                {m.healthScore}/100
-              </span>
-            </div>
-            )}
+            {health && <HealthBlock h={health} />}
           </div>
         </Panel>
       </div>
+
+      {check ? <FilingCheckPanel c={check} /> : ttm.length > 0 && (
+        <p className="text-[10px] text-[var(--text-faint)]">
+          Not cross-checked: no machine-readable government filing is available to us for this listing (e.g. China CNINFO, Japan EDINET, EU issuers); figures are Yahoo Finance&apos;s.
+        </p>
+      )}
 
       {/* annual FY performance + historical spending — parsed from SEC XBRL / Yahoo filings */}
       {(perfSeries.length > 0 || spendSeries.length > 0) && (
@@ -416,5 +432,117 @@ function MetaSource({ m }: { m: CompanyMeta }) {
         <> · <a href={safeHref(m.website)!} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">{m.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></>
       )}
     </p>
+  );
+}
+
+const pct = (v?: number) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
+
+/** Health score with the reported ratios behind it (#84). */
+function HealthBlock({ h }: { h: FinancialHealth }) {
+  const color = h.score >= 80 ? "var(--risk-low)" : h.score >= 60 ? "var(--risk-med)" : "var(--risk-high)";
+  const rows: [string, string][] = [
+    ["Net margin (TTM)", pct(h.inputs.netMargin)],
+    ["Revenue growth (YoY quarter)", pct(h.inputs.revenueGrowth)],
+    ["Current ratio", h.inputs.currentRatio == null ? "—" : h.inputs.currentRatio.toFixed(2)],
+    ["Debt-to-equity", h.inputs.debtToEquity == null ? "—" : h.inputs.debtToEquity.toFixed(2)],
+  ];
+  return (
+    <div className="mt-4 border-t border-[var(--panel-border)] pt-3 text-xs">
+      <div className="flex items-center justify-between">
+        <span className="text-[var(--text-dim)]" title={h.method}>Financial Health ⓘ</span>
+        <span className="font-semibold" style={{ color }}>{h.score}/100</span>
+      </div>
+      <dl className="mt-2 space-y-1">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between text-[11px]">
+            <dt className="text-[var(--text-faint)]">{k}</dt>
+            <dd className="tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-[10px] text-[var(--text-faint)]">
+        Statements to {h.asOf} · {h.source} · {h.currency !== "USD" ? `${h.currency}→USD ${h.fxToUsd.toPrecision(4)} (${h.fxDate}) · ` : ""}retrieved {h.retrieved}
+      </p>
+    </div>
+  );
+}
+
+/** Where each quarter came from: the filing (linked) or the data vendor. */
+function QuarterSources({ ttm, health }: { ttm: FinancialTTMPoint[]; health: FinancialHealth | null }) {
+  const last = ttm[ttm.length - 1];
+  const filed = ttm.filter((p) => p.url);
+  return (
+    <p className="mt-1 text-[10px] text-[var(--text-faint)]">
+      {ttm.length} reported quarters to {last?.end ?? last?.period}
+      {last?.currency && last.currency !== "USD" && <> · reported in {last.currency}, converted at {health ? `${health.fxToUsd.toPrecision(4)} (${health.fxDate})` : "the day's rate"}</>}
+      {filed.length > 0 ? (
+        <>
+          {" "}· {filed.length} from government filings:{" "}
+          {filed.slice(-4).map((p, i) => (
+            <span key={p.end}>
+              {i > 0 && ", "}
+              <a href={safeHref(p.url) ?? undefined} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">
+                {p.period} {p.source}
+              </a>
+            </span>
+          ))}
+        </>
+      ) : (
+        <> · source: Yahoo Finance</>
+      )}
+    </p>
+  );
+}
+
+/** Yahoo Finance vs the government filing, per quarter (#84). */
+function FilingCheckPanel({ c }: { c: FinancialCheck }) {
+  const cell = (x?: { filing: number; yahoo: number; diffPct: number | null }) =>
+    x ? (
+      <>
+        <td className="py-1 pr-3 text-right tabular-nums">{x.filing.toFixed(2)}</td>
+        <td className="py-1 pr-3 text-right tabular-nums text-[var(--text-dim)]">{x.yahoo.toFixed(2)}</td>
+        <td className="py-1 pr-3 text-right tabular-nums" style={{ color: x.diffPct != null && Math.abs(x.diffPct) > 2 ? "var(--risk-high)" : "var(--pos)" }}>
+          {x.diffPct == null ? "—" : `${x.diffPct > 0 ? "+" : ""}${x.diffPct.toFixed(2)}%`}
+        </td>
+      </>
+    ) : (
+      <td colSpan={3} className="py-1 pr-3 text-center text-[var(--text-faint)]">—</td>
+    );
+  return (
+    <Panel title="Checked against government filings">
+      <p className="mb-2 text-xs text-[var(--text-dim)]">
+        <span className="font-semibold" style={{ color: c.status === "matches" ? "var(--pos)" : "var(--risk-high)" }}>
+          {c.status === "matches" ? "✓ Matches" : "⚠ Differs"}
+        </span>{" "}
+        — Yahoo Finance vs {c.url ? <a href={safeHref(c.url) ?? undefined} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">{c.authority}</a> : c.authority}
+        {c.maxDiffPct != null && <> · largest difference {c.maxDiffPct.toFixed(2)}%</>} · checked {c.checked}.
+        {c.status === "differs" && " Where they differ, the filing figure is the one shown above."}
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[11px]">
+          <thead className="text-[var(--text-faint)]">
+            <tr>
+              <th className="py-1 pr-3 text-left font-normal">Period</th>
+              <th className="py-1 pr-3 text-right font-normal">Revenue: filing</th>
+              <th className="py-1 pr-3 text-right font-normal">Yahoo</th>
+              <th className="py-1 pr-3 text-right font-normal">Δ</th>
+              <th className="py-1 pr-3 text-right font-normal">Net profit: filing</th>
+              <th className="py-1 pr-3 text-right font-normal">Yahoo</th>
+              <th className="py-1 pr-3 text-right font-normal">Δ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {c.quarters.map((q) => (
+              <tr key={q.end} className="border-t border-[var(--panel-border)]">
+                <td className="py-1 pr-3">{q.period ?? `quarter ended ${q.end}`}</td>
+                {cell(q.revenue)}
+                {cell(q.profit)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-1 text-[10px] text-[var(--text-faint)]">$B USD. Δ = (Yahoo − filing) / filing. Net profit is attributable to the parent&apos;s shareholders.</p>
+    </Panel>
   );
 }

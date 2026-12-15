@@ -84,11 +84,7 @@ for (const i of INDUSTRIES) {
     }
     const snap = F.getFinancialsSnapshot(i)[0];
     const owner = F.getCompanies(i).find((c) => c.name.toLowerCase() === snap.company.toLowerCase());
-    if (owner) {
-      const ttm = F.getFinancialsTTM(i, owner.id);
-      assert.equal(ttm.length, 6);
-      assert.equal(ttm[5].revenue, +(snap.revenue).toFixed(1));
-    }
+    if (owner) assert.deepEqual(F.getFinancialsTTM(i, owner.id), [], "#84: fixtures never synthesise quarters");
     assert.deepEqual(F.getFinancialsTTM(i, "no-such-company"), []);
 
     const graph = F.getSupplyGraph(i);

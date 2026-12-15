@@ -82,8 +82,10 @@ export interface FinancialSeriesPoint {
   company: string;
   revenue: number;
   profit: number;
-  rnd: number;
-  capex: number;
+  rnd: number | null; // null when not reported (e.g. Amazon has no R&D line)
+  capex: number | null;
+  asOf?: string; // last quarter in the TTM sum
+  source?: string;
 }
 
 export interface Deal {
@@ -135,12 +137,41 @@ export interface CompanyMeta {
   exposure?: RiskLevel; // supply-chain exposure, only when assessed
   segments?: CompanySegment[]; // only from reported segment revenue
 }
+/** One reported quarter, $B USD (#84). Missing line items are null, never estimated. */
 export interface FinancialTTMPoint {
-  period: string; // e.g. "Q1'24"
+  period: string; // calendar quarter of `end`, e.g. "Q3'26"
+  end?: string; // period-end date YYYY-MM-DD
   revenue: number;
-  profit: number;
-  rnd: number;
-  capex: number;
+  profit: number | null;
+  opIncome?: number | null;
+  rnd: number | null;
+  capex: number | null;
+  currency?: string; // reporting currency before conversion
+  source?: string; // e.g. "SEC 10-Q", "DART Q3 report", "Yahoo Finance"
+  filed?: string;
+  url?: string; // the filing
+}
+/** 0-100 from reported statements; sources/quarterly.py (#84). */
+export interface FinancialHealth {
+  score: number;
+  asOf: string;
+  inputs: { netMargin?: number; revenueGrowth?: number; currentRatio?: number; debtToEquity?: number };
+  method: string;
+  source: string;
+  currency: string;
+  fxToUsd: number;
+  fxDate: string;
+  retrieved: string;
+}
+export interface FinancialCheckCell { filing: number; yahoo: number; diffPct: number | null }
+/** Yahoo Finance vs government filings (SEC EDGAR, Korea DART, TWSE/MOPS). */
+export interface FinancialCheck {
+  authority: string;
+  status: "matches" | "differs";
+  maxDiffPct: number | null;
+  checked: string;
+  url?: string;
+  quarters: { end: string; period?: string; revenue?: FinancialCheckCell; profit?: FinancialCheckCell }[];
 }
 // Cross-company corporate structure (Wikidata: parent P127, subsidiary P355, owner-of P1830).
 export interface Holdings {
@@ -173,9 +204,9 @@ export interface FinancialHistory {
 export interface ScoreTrendPoint { period: string; value: number; }
 export interface Scores {
   supplierDependency: number; customerDependency: number; esg: number;
-  cyber: number; financial: number; geopolitical: number;
+  cyber: number; financial: number | null; geopolitical: number; // financial null = no reported financials (#84)
   overall: number; band: string;
-  trend: ScoreTrendPoint[];
+  trend: ScoreTrendPoint[]; // computed monthly points only (no seeded back-history since #84)
   factors: Record<string, Record<string, number | boolean | string>>;
 }
 // Derived risk register item; sources/risks.py. probability/confidence are 0..1.

@@ -75,7 +75,8 @@ def build_profiles(edges: list[dict], scores: dict, name_to_id: dict) -> list[di
                     "cyber": _clamp(30 + _seed(name, "cyb") % 40),
                     "esg": _clamp(30 + _seed(name, "esg") % 50),
                     "political": political, "disaster": disaster}
-        overall = _clamp(sum(risk.values()) / len(risk))
+        known = [v for v in risk.values() if v is not None]   # financial n/a without reported financials
+        overall = _clamp(sum(known) / len(known))
         materials = sorted({e["material"] for e in mine})
         # sole-source if this supplier is the ONLY one for any material it provides.
         sole = any(len(mat_suppliers[m]) == 1 for m in materials)

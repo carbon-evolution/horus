@@ -88,18 +88,20 @@ test("getCompanyMeta returns stored facts only and never invents values (#82)", 
   }
 });
 
-test("getFinancialsTTM uses the real series when present, else ramps the snapshot", async () => {
-  rows.set("ai/financialsTTM", { openai: [{ period: "Q1'26", revenue: 9, profit: 1, rnd: 2, capex: 3 }] });
-  assert.equal((await P.getFinancialsTTM("ai", "openai"))[0].period, "Q1'26");
+test("getFinancialsTTM returns reported quarters only; health reaches the company meta (#84)", async () => {
+  rows.set("ai/financialsTTM", { openai: [{ period: "Q1'26", end: "2026-03-31", revenue: 9, profit: null, rnd: 2, capex: 3 }] });
+  assert.equal((await P.getFinancialsTTM("ai", "openai"))[0].end, "2026-03-31");
 
   rows.set("ai/companies", [company("meta", "Meta")]);
   rows.set("ai/financials", [{ company: "META", revenue: 100, profit: 40, rnd: 30, capex: 20 } satisfies FinancialSeriesPoint]);
-  const ttm = await P.getFinancialsTTM("ai", "meta");
-  assert.equal(ttm.length, 6);
-  assert.equal(ttm[0].revenue, 82); // 0.82 x snapshot
-  assert.equal(ttm[5].revenue, 100); // ends at the snapshot
-  for (let i = 1; i < ttm.length; i++) assert.ok(ttm[i].revenue > ttm[i - 1].revenue);
-  assert.deepEqual(await P.getFinancialsTTM("ai", "no-snapshot"), []);
+  assert.deepEqual(await P.getFinancialsTTM("ai", "meta"), [], "a snapshot alone never becomes a ramp");
+
+  rows.set("ai/companyMeta", { meta: { ceo: "Mark Zuckerberg" } });
+  rows.set("ai/financialHealth", { meta: { score: 84, asOf: "2026-09-30", inputs: {}, method: "m", source: "s",
+    currency: "USD", fxToUsd: 1, fxDate: "2026-12-15", retrieved: "2026-12-15" } });
+  assert.deepEqual(await P.getCompanyMeta("ai", "meta"), { ceo: "Mark Zuckerberg", healthScore: 84 });
+  assert.equal((await P.getFinancialHealth("ai", "meta"))?.score, 84);
+  assert.equal(await P.getFinancialCheck("ai", "meta"), null);
 });
 
 test("getSupplyGraph builds nodes once per name, weights them by spend, links supplier -> buyer", async () => {

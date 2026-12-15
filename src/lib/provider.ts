@@ -4,7 +4,7 @@ import { INDUSTRIES } from "@/lib/types";
 import { buildSupplyGraph } from "@/lib/supply-network";
 import type {
   FilingRelationship,
-  Industry, Company, CompanyMeta, FinancialTTMPoint, FinancialSeriesPoint,
+  Industry, Company, CompanyMeta, FinancialTTMPoint, FinancialSeriesPoint, FinancialHealth, FinancialCheck,
   PatentRow, Facility, NewsItem, Deal, Supplier, ResearchRow, RadarAxis,
   SankeyData, Kpi, SupplierEdge, SupplierProfile, RawMaterial, TradeShipment, GraphData,
   Policy, EsgProfile, GeoRisk, Chokepoint, MarketIntel,
@@ -111,29 +111,22 @@ export async function getIndustryBundle(i: Industry): Promise<Pick<IndustryData,
 // --- Derivations ---
 export async function getCompanyMeta(i: Industry, id: string): Promise<CompanyMeta> {
   // Facts only (#82): a company without a profile shows its fields as missing.
-  const map = await ds<Record<string, CompanyMeta>>(i, "companyMeta", {});
-  return map[id] ?? {};
+  const [map, health] = await Promise.all([
+    ds<Record<string, CompanyMeta>>(i, "companyMeta", {}),
+    ds<Record<string, FinancialHealth>>(i, "financialHealth", {}),
+  ]);
+  const m = map[id] ?? {};
+  return health[id] ? { ...m, healthScore: health[id].score } : m;
 }
 
-const PERIODS = ["Q3'23", "Q4'23", "Q1'24", "Q2'24", "Q3'24", "Q4'24"];
 export async function getFinancialsTTM(i: Industry, companyId: string): Promise<FinancialTTMPoint[]> {
-  // Real quarterly series (ETL: yahoo fetcher) when available; synthetic fallback below.
-  const real = await ds<Record<string, FinancialTTMPoint[]>>(i, "financialsTTM", {});
-  if (real[companyId]?.length) return real[companyId];
-  const [snapshots, company] = await Promise.all([getFinancialsSnapshot(i), getCompany(i, companyId)]);
-  const snap = snapshots.find(
-    (f) => f.company.toLowerCase() === (company?.name ?? companyId).toLowerCase(),
-  );
-  if (!snap) return [];
-  const factor = (idx: number) => 0.82 + idx * 0.036;
-  return PERIODS.map((period, idx) => ({
-    period,
-    revenue: +(snap.revenue * factor(idx)).toFixed(1),
-    profit: +(snap.profit * factor(idx)).toFixed(1),
-    rnd: +(snap.rnd * factor(idx)).toFixed(2),
-    capex: +(snap.capex * factor(idx)).toFixed(1),
-  }));
+  // Reported quarters only (#84: the synthetic ramp is gone).
+  return (await ds<Record<string, FinancialTTMPoint[]>>(i, "financialsTTM", {}))[companyId] ?? [];
 }
+export const getFinancialHealth = async (i: Industry, id: string) =>
+  (await ds<Record<string, FinancialHealth>>(i, "financialHealth", {}))[id] ?? null;
+export const getFinancialCheck = async (i: Industry, id: string) =>
+  (await ds<Record<string, FinancialCheck>>(i, "financialCheck", {}))[id] ?? null;
 
 function spendNum(s: string): number {
   const n = parseFloat(s.replace(/[^0-9.]/g, ""));

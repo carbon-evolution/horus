@@ -2,7 +2,6 @@
 is a pure function of real signals and records its inputs in `factors`. Overall =
 weighted blend -> A-F band. Trend accretes: append the current overall to the
 prior stored trend so real history builds up over ingests."""
-import hashlib
 from datetime import date
 import entities
 from real_loader import read_dataset
@@ -20,10 +19,6 @@ def _clamp(v, lo=5, hi=98):
     return int(max(lo, min(hi, round(v))))
 
 
-def _seed(*p):
-    return int(hashlib.md5("|".join(p).encode()).hexdigest()[:8], 16)
-
-
 def band_for(overall):
     for t, b in BANDS:
         if overall >= t:
@@ -32,7 +27,11 @@ def band_for(overall):
 
 
 def overall_and_band(subs):
-    overall = _clamp(sum(subs[k] * w for k, w in SCORE_WEIGHTS.items()))
+    """Weighted mean over the factors that have a value (a missing one, e.g. no
+    reported financials, is left out and the remaining weights re-normalised)."""
+    have = {k: w for k, w in SCORE_WEIGHTS.items() if subs.get(k) is not None}
+    total = sum(have.values()) or 1
+    overall = _clamp(sum(subs[k] * w for k, w in have.items()) / total)
     return overall, band_for(overall)
 
 
@@ -68,7 +67,7 @@ def build_scores(ctx):
     esg = _esg_score(ctx.get("esg") or {})
     cyber = _clamp((ctx.get("cyber") or {}).get("score", 40))
     hs = ctx.get("healthScore")
-    financial = _clamp(100 - hs) if isinstance(hs, (int, float)) else _clamp(40 + _seed(cid, "fin") % 30)
+    financial = _clamp(100 - hs) if isinstance(hs, (int, float)) else None   # #84: no invented value
     geo_base = ctx.get("geoTension") or EXPOSURE_GEO.get(ctx.get("exposure"), 50)
     geopolitical = _clamp(geo_base)
     customer, cf = _customer_dependency(name, ctx.get("edges") or [])
@@ -77,22 +76,22 @@ def build_scores(ctx):
     overall, band = overall_and_band(subs)
     prev = list(ctx.get("prevTrend") or [])
     period = date.today().strftime("%Y-%m")
-    prev = [p for p in prev if p.get("period") != period]
-    if not prev:  # seed a short estimated back-history the first time
-        prev = [{"period": f"2026-0{m}", "value": _clamp(overall + _seed(cid, str(m)) % 15 - 7)}
-                for m in range(1, 7)]
-    trend = (prev + [{"period": period, "value": overall}])[-12:]
+    # Only points this job really computed (#84 dropped the seeded back-history,
+    # which carried no "computed" flag); one point per month from here on.
+    prev = [p for p in prev if p.get("period") != period and p.get("computed")]
+    trend = (prev + [{"period": period, "value": overall, "computed": True}])[-12:]
     esg_total = round(sum((ctx.get("esg") or {}).get(k, 0) or 0 for k in ("scope1", "scope2", "scope3")), 1)
     return {**subs, "overall": overall, "band": band, "trend": trend,
             "factors": {"supplierDependency": sf,
                         "customerDependency": cf,
                         "esg": {"scopeTotal": esg_total},
-                        "cyber": {"exposure": cyber}, "financial": {"healthScore": hs if hs is not None else "n/a"},
+                        "cyber": {"exposure": cyber}, "financial": {"healthScore": hs if hs is not None else "no reported financials"},
                         "geopolitical": {"base": geo_base}}}
 
 
 def run(industry: str = "semiconductor") -> dict:
     meta = read_dataset(industry, "companyMeta") or {}
+    health = read_dataset(industry, "financialHealth") or {}
     esg_list = read_dataset(industry, "esg") or []
     esg_by = {e["company"]: e for e in esg_list}
     cyber = read_dataset(industry, "cyber") or {}
@@ -103,7 +102,7 @@ def run(industry: str = "semiconductor") -> dict:
     for e in entities.load(industry):
         m = meta.get(e["id"], {})
         _country, gt = country_tension(e["id"], geo)
-        ctx = {"id": e["id"], "name": e["name"], "healthScore": m.get("healthScore"),
+        ctx = {"id": e["id"], "name": e["name"], "healthScore": (health.get(e["id"]) or {}).get("score"),
                "exposure": m.get("exposure"), "esg": esg_by.get(e["name"]),
                "cyber": cyber.get(e["id"]), "edges": edges, "geoTension": gt,
                "prevTrend": (prev_scores.get(e["id"]) or {}).get("trend")}

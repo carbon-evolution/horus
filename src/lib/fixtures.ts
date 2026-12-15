@@ -94,22 +94,10 @@ export function getCompanyMetaMap(industry: Industry): Record<string, CompanyMet
   return getIndustryData(industry).companyMeta ?? {};
 }
 
-// TTM series derived deterministically from the single snapshot value so the
-// Financials page has a trend to plot. 6 periods ending at the latest snapshot.
-const PERIODS = ["Q3'23", "Q4'23", "Q1'24", "Q2'24", "Q3'24", "Q4'24"];
+// Reported quarters come from the ETL only (#84); fixtures never synthesise a series.
 export function getFinancialsTTM(industry: Industry, companyId: string): FinancialTTMPoint[] {
-  const snap = getFinancialsSnapshot(industry).find(
-    (f) => f.company.toLowerCase() === (getCompany(industry, companyId)?.name ?? companyId).toLowerCase(),
-  );
-  if (!snap) return [];
-  const factor = (i: number) => 0.82 + i * 0.036; // gentle ramp to 1.0 at latest
-  return PERIODS.map((period, i) => ({
-    period,
-    revenue: +(snap.revenue * factor(i)).toFixed(1),
-    profit: +(snap.profit * factor(i)).toFixed(1),
-    rnd: +(snap.rnd * factor(i)).toFixed(2),
-    capex: +(snap.capex * factor(i)).toFixed(1),
-  }));
+  void industry; void companyId;
+  return [];
 }
 
 // --- Supply Chain ---

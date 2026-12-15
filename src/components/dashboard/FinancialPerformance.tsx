@@ -15,7 +15,8 @@ type TabKey = (typeof TABS)[number]["key"];
 export function FinancialPerformance({ data }: { data: FinancialSeriesPoint[] }) {
   const [tab, setTab] = useState<TabKey>("revenue");
   const { active, matchesText } = useFocus();
-  const rows = data.map((d) => ({ company: d.company, value: d[tab] }));
+  // Companies that don't report the line item are left out, not drawn as 0.
+  const rows = data.flatMap((d) => (d[tab] == null ? [] : [{ company: d.company, value: d[tab] as number }]));
   return (
     <div>
       <div className="mb-3 inline-flex rounded-lg border border-[var(--panel-border)] bg-[var(--panel-2)] p-0.5 text-xs">

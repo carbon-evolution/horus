@@ -55,14 +55,15 @@ def build_risks(ctx: dict) -> list[dict]:
                            6e7, [e["supplier"] for e in sole][:5], [], 0.6, "Supplier graph"))
     hs = ctx.get("healthScore")
     if isinstance(hs, (int, float)) and hs < 55:
-        risks.append(_risk(cid, "financial", f"Financial fragility (health {hs}/100)",
-                           100 - hs, 0.4, 4e7, [], [], 0.55, "Financial health model"))
+        risks.append(_risk(cid, "financial", f"Financial fragility (financial health {hs}/100 from reported statements)",
+                           100 - hs, 0.4, 4e7, [], [], 0.55, "Yahoo Finance quarterly statements"))
     risks.sort(key=lambda r: -r["severity"])
     return risks
 
 
 def run(industry: str = "semiconductor") -> dict:
     meta = read_dataset(industry, "companyMeta") or {}
+    health = read_dataset(industry, "financialHealth") or {}
     cyber = read_dataset(industry, "cyber") or {}
     policies = read_dataset(industry, "policies") or []
     geo = read_dataset(industry, "geo") or []
@@ -73,6 +74,6 @@ def run(industry: str = "semiconductor") -> dict:
         country, tension = country_tension(e["id"], geo)
         ctx = {"id": e["id"], "name": e["name"], "cyber": cyber.get(e["id"]),
                "policies": policies, "geoCountry": country, "geoTension": tension,
-               "supplierEdges": edges, "healthScore": m.get("healthScore")}
+               "supplierEdges": edges, "healthScore": (health.get(e["id"]) or {}).get("score")}
         out[e["id"]] = build_risks(ctx)
     return {"risks": out}
