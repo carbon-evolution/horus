@@ -11,9 +11,11 @@ A local ledger adds up the `x-quota-cost` header of every call and refuses to
 call once GDELT_CLOUD_QU_BUDGET (default 150) is reached; an access-denied or
 quota answer also stops further calls. The key is sent only as a header and is
 never logged or included in an error."""
+import fcntl
 import json
 import logging
 import os
+from contextlib import contextmanager
 import re
 import time
 from datetime import datetime, timezone
@@ -74,15 +76,38 @@ def _write_ledger(led: dict) -> None:
     _ledger_path().write_text(json.dumps(led))
 
 
-def _http_get(params: dict, key: str):
-    return requests.get(API, params=params, timeout=60,
+def _http_get(params: dict, key: str, url: str = API):
+    return requests.get(url, params=params, timeout=60,
                         headers={**UA, "Authorization": f"Bearer {key}"})
 
 
-def fetch_stories(industry: str, http_get=_http_get) -> list[dict]:
-    """Stories for one industry: from the 24 h cache, else one paid call."""
-    cache = CACHE_DIR / f"gdelt_cloud_{industry}.json"
-    if cache.exists() and time.time() - cache.stat().st_mtime < MAX_AGE_H * 3600:
+@contextmanager
+def _ledger_lock():
+    """Serialise ledger read -> paid call -> write across processes, so parallel
+    runs (one per industry) can never overspend the budget together."""
+    CACHE_DIR.mkdir(exist_ok=True)
+    with open(CACHE_DIR / (LEDGER + ".lock"), "w") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def paid_get(url: str, params: dict, cache_name: str, max_age_h: float,
+             expected_cost: int, http_get=_http_get):
+    with _ledger_lock():
+        return _paid_get(url, params, cache_name, max_age_h, expected_cost, http_get)
+
+
+def _paid_get(url: str, params: dict, cache_name: str, max_age_h: float,
+              expected_cost: int, http_get=_http_get):
+    """GET one GDELT Cloud JSON body, from the on-disk cache while fresh, else as
+    one paid call counted in the shared ledger. Raises Unavailable (never with the
+    key in it) when there is no key, the budget would be passed, or GDELT Cloud
+    refuses; 401/402/403 also stop every later call."""
+    cache = CACHE_DIR / f"{cache_name}.json"
+    if cache.exists() and time.time() - cache.stat().st_mtime < max_age_h * 3600:
         return json.loads(cache.read_text())
     key = _key()
     if not key:
@@ -90,17 +115,13 @@ def fetch_stories(industry: str, http_get=_http_get) -> list[dict]:
     led = read_ledger()
     if led.get("blocked"):
         raise Unavailable(f"stopped earlier: {led['blocked']}")
-    cost = LIMIT // 25  # expected cost, checked before spending
-    if led["used"] + cost > _budget():
+    if led["used"] + expected_cost > _budget():
         raise Unavailable(f"QU budget reached ({led['used']}/{_budget()})")
-    params = {"search": QUERIES.get(industry, f"{industry} companies"),
-              "days": 3, "limit": LIMIT}
     try:
-        resp = http_get(params, key)
+        resp = http_get(params, key) if url == API else http_get(params, key, url=url)
     except requests.RequestException as err:
         raise Unavailable(f"request failed: {type(err).__name__}") from None
-    charged = int(resp.headers.get("x-quota-cost") or 0)
-    led["used"] += charged
+    led["used"] += int(resp.headers.get("x-quota-cost") or 0)
     led["calls"] += 1
     if resp.status_code in (401, 402, 403, 429):
         try:
@@ -114,9 +135,17 @@ def fetch_stories(industry: str, http_get=_http_get) -> list[dict]:
     _write_ledger(led)
     if not resp.ok:
         raise Unavailable(f"HTTP {resp.status_code}")
-    data = resp.json().get("data") or []
-    cache.write_text(json.dumps(data))
-    return data
+    body = resp.json()
+    cache.write_text(json.dumps(body))
+    return body
+
+
+def fetch_stories(industry: str, http_get=_http_get) -> list[dict]:
+    """Stories for one industry: from the 24 h cache, else one paid call."""
+    params = {"search": QUERIES.get(industry, f"{industry} companies"),
+              "days": 3, "limit": LIMIT}
+    body = paid_get(API, params, f"gdelt_cloud_{industry}", MAX_AGE_H, LIMIT // 25, http_get)
+    return body if isinstance(body, list) else (body.get("data") or [])
 
 
 def _names(name: str, text: str) -> bool:

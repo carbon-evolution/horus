@@ -16,6 +16,7 @@ import {
   type FinancialHistory,
   type Scores,
   type SupplierEdge,
+  type FilingRelationship,
 } from "@/lib/types";
 import { Panel } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
@@ -41,6 +42,7 @@ export function CompanyProfile({
   scores,
   summary,
   supplierEdges,
+  filingRelationships = [],
 }: {
   id: string;
   company: Company;
@@ -55,6 +57,7 @@ export function CompanyProfile({
   scores: Scores | null;
   summary: string | null;
   supplierEdges: SupplierEdge[];
+  filingRelationships?: FilingRelationship[];
 }) {
   const industry = useIndustry();
 
@@ -268,7 +271,7 @@ export function CompanyProfile({
 
       {/* supply-chain network — upstream suppliers / downstream customers */}
       <Panel title="Supply Chain Network">
-        <SupplierNetwork company={company} edges={supplierEdges} />
+        <SupplierNetwork company={company} edges={supplierEdges} filings={filingRelationships} />
       </Panel>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
