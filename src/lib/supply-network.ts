@@ -111,3 +111,17 @@ export function docShort(document: string | null | undefined): string {
   const d = String(document ?? "").replace(/^Form\s+/i, "");
   return d.split(" ")[0] || "filing";
 }
+
+/** Industry view of the dependency graph (#118): the curated supply links plus
+ *  SEC-filing links between two tracked companies. Other filing mentions (a
+ *  licensor, landlord or software vendor naming a conglomerate as a customer)
+ *  are real but cover every business line, so they are opt-in. */
+export function industryView(g: GraphData): { graph: GraphData; hiddenFilingLinks: number } {
+  const group = new Map(g.nodes.map((n) => [n.id, n.group]));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const id = (r: any): string => (r && typeof r === "object" ? r.id : r);
+  const keep = g.links.filter((l) =>
+    l.origin !== "filing" || (group.get(id(l.source)) === "company" && group.get(id(l.target)) === "company"));
+  const used = new Set(keep.flatMap((l) => [id(l.source), id(l.target)]));
+  return { graph: { nodes: g.nodes.filter((n) => used.has(n.id)), links: keep }, hiddenFilingLinks: g.links.length - keep.length };
+}

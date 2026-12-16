@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useIndustry, useDirectory } from "@/lib/industry-context";
 import { resolveCompany } from "@/lib/company-directory";
 import { safeHref } from "@/lib/safe-href";
-import { docShort } from "@/lib/supply-network";
+import { docShort, industryView } from "@/lib/supply-network";
 import { INDUSTRY_LABEL, type GraphData, type GraphNode } from "@/lib/types";
 import { useFocus } from "@/lib/focus";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -29,13 +29,20 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
   const industry = useIndustry();
   const directory = useDirectory();
   const { active, matchesText, toggleFocus, nameToId } = useFocus();
-  const graph = useMemo(() => {
+  // Default: the industry's supply links (#118). Filing mentions that only
+  // name a tracked conglomerate (a licensor, landlord, software vendor…) cover
+  // every business line, so they are opt-in.
+  const [allFilings, setAllFilings] = useState(false);
+  const { graph, hidden } = useMemo(() => {
+    const view = industryView(raw);
+    const g = allFilings ? raw : view.graph;
     // Fresh copies — the force engine mutates node/link objects with coordinates.
-    return { nodes: raw.nodes.map((n) => ({ ...n })), links: raw.links.map((l) => ({ ...l })) };
-  }, [raw]);
+    return { graph: { nodes: g.nodes.map((n) => ({ ...n })), links: g.links.map((l) => ({ ...l })) }, hidden: view.hiddenFilingLinks };
+  }, [raw, allFilings]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const fgRef = useRef<any>(null);
+  const fitted = useRef(""); // view fitted last: fit once per layout, not after every drag
   const wrapRef = useRef<HTMLDivElement>(null);
   const [dims, setDims] = useState({ w: 800, h: 520 });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,7 +98,7 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
       />
       <div className="relative overflow-hidden rounded-xl border border-[var(--panel-border)] bg-[var(--panel-2)]" style={{ height: "72vh" }} ref={wrapRef}>
         <ForceGraph3D
-          key={industry} // full remount per industry — never swap data under a live engine
+          key={`${industry}-${allFilings}`} // full remount per industry / view — never swap data under a live engine
           ref={fgRef}
           width={dims.w}
           height={dims.h}
@@ -132,7 +139,7 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
           linkLabel={(l: any) => {
             const s = endId(l.source), t = endId(l.target);
             if (l.origin === "filing") {
-              return `${s} supplies → ${t}<br/><span style="opacity:.7">stated in ${l.statedBy}'s ${l.document} · SEC filing, no risk assessed</span>`;
+              return `${s} → ${t}<br/><span style="opacity:.7">stated in ${l.statedBy}'s ${l.document} · SEC filing, any business line, no risk assessed</span>`;
             }
             const what = l.material ? `${l.material}` : "supply relationship";
             const extra = [l.tier ? `Tier ${l.tier}` : "", l.risk ? `${l.risk} risk` : ""].filter(Boolean).join(" · ");
@@ -147,6 +154,12 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
           linkDirectionalParticleWidth={2}
           linkDirectionalParticleSpeed={0.006}
           onNodeClick={handleClick}
+          onEngineStop={() => {
+            const view = `${industry}-${allFilings}`;
+            if (fitted.current === view) return;
+            fitted.current = view;
+            fgRef.current?.zoomToFit?.(600, 60);
+          }}
         />
 
         {/* legend */}
@@ -164,6 +177,17 @@ export default function SupplyChainMap({ graph: raw }: { graph: GraphData }) {
           </div>
           <div className="text-[var(--text-faint)]">arrow / particles: supplier → buyer (buyer depends on supplier)</div>
           <div className="text-[var(--text-faint)]">grey: stated in an SEC filing (SEC EDGAR via GDELT Cloud), no risk assessed</div>
+          {hidden > 0 && (
+            <button
+              type="button"
+              onClick={() => { setSelected(null); setAllFilings((v) => !v); }}
+              className="pointer-events-auto mt-1 rounded border border-[var(--panel-border)] px-2 py-0.5 text-[10px] text-[var(--text)] hover:bg-[var(--panel)]"
+            >
+              {allFilings
+                ? "Show industry links only"
+                : `+ ${hidden} other SEC-filing mentions (any business line)`}
+            </button>
+          )}
         </div>
 
         {/* telemetry */}
