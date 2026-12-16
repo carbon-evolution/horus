@@ -1,4 +1,8 @@
-# ⬡ HORUS — Supply-Chain Risk Intelligence
+<p align="center">
+  <img src="public/horus-brand.png" alt="HORUS logo: a gold geometric falcon with outstretched wings above the word HORUS" width="460">
+</p>
+
+# HORUS — Supply-Chain Risk Intelligence
 
 A **supply-chain risk intelligence platform** that fuses 20+ free and open data sources — SEC filings, UN trade flows, threat intelligence, patent data, geopolitical risk, and financial markets — into a single risk-scored dashboard for the semiconductor, AI, and battery industries.
 
@@ -56,13 +60,17 @@ Built on **Next.js 16 (App Router)**, **React 19**, **Postgres 17**, and **Redis
 
 | Raw-Materials Supply-Risk Matrix | 3D Dependency Graph |
 |---|---|
-| ![Raw Materials page: supply-risk scatter plot (sourcing concentration vs strategic importance) and compare-materials table](docs/screenshots/supply-chain-suppliers.png) | ![Interactive 3D force graph of supplier-to-buyer dependencies with TSMC focused and edges coloured by risk](docs/screenshots/data-analytics-market.png) |
+| ![Raw Materials page: supply-risk matrix of sourcing concentration vs producer-country instability, compare table, and polysilicon detail with 2024 traded value and WTO export notices](docs/screenshots/materials-risk-matrix.png) | ![Interactive 3D force graph of supplier-to-buyer dependencies with TSMC focused and edges coloured by risk](docs/screenshots/data-analytics-market.png) |
 
-| Supplier → Input → Buyer Sourcing Flow |
+| Sourcing Flow — band thickness = 2024 traded value |
 |---|
-| ![Trade & Shipments page: supplier-to-input-to-buyer Sankey with a freight-lane tariff and risk table](docs/screenshots/trade-shipments.png) |
+| ![Trade & Shipments page: producer country to material Sankey, band thickness proportional to 2024 import value in $M, dashed lines where no trade data exists](docs/screenshots/trade-sourcing-flow.png) |
 
-*The **Raw Materials** page (top-left) plots each material on a supply-risk matrix (sourcing concentration × strategic importance × supply risk) beside a sortable compare table. The **Supply Chain Map** (top-right) is an interactive **3D dependency force-graph** — click a node (TSMC shown) to focus it and trace supplier→buyer edges coloured by risk. **Trade & Shipments** (bottom) renders the supplier→input→buyer sourcing flow with a freight-lane tariff/risk table.*
+| Supplier-Risk Matrix | Research & Patents (AI) |
+|---|---|
+| ![Suppliers & Vendors page: labelled supplier-risk matrix, compare table with "no tracked alternate" badges, and a supplier profile with political and disaster sub-scores](docs/screenshots/suppliers-risk-matrix.png) | ![Research & Patents page for the AI industry: R&D spend for every company from filings, stated patent holdings, and top R&D intensity](docs/screenshots/research-patents.png) |
+
+*The **Raw Materials** page (top-left) plots each material on a supply-risk matrix — sourcing concentration × political instability of the producing countries (World Bank WGI, share-weighted), coloured by the computed supply-risk band — beside a sortable compare table and a detail panel with 2024 traded value per producer and WTO-notified export measures. The **Supply Chain Map** (top-right) is an interactive **3D dependency force-graph** — click a node (TSMC shown) to focus it and trace supplier→buyer edges coloured by risk. **Trade & Shipments** renders the producer country → material flow, each band sized by its 2024 import value (UN Comtrade); dashed lines mark producers with no trade record. **Suppliers & Vendors** labels every supplier on its risk matrix and marks inputs with no alternate in the curated list. **Research & Patents** plots R&D for every company from its filings and lists stated patent holdings, noting that bases differ.*
 
 ### Risk & Compliance
 
@@ -75,6 +83,14 @@ Built on **Next.js 16 (App Router)**, **React 19**, **Postgres 17**, and **Redis
 | ![Maritime chokepoints map with animated sea lanes through Hormuz, Malacca and the Taiwan Strait and exposure bars](docs/screenshots/sidebar-companies.png) | ![Financials page ranking companies by financial-risk score with a key-ratios table](docs/screenshots/risk-radar.png) |
 
 *The **Risk Radar** (top-left) overlays any company's 8-axis profile on the sector benchmark, with a per-company **risk register** below. **Geopolitical Risk** offers two lenses: **political instability** (top-right) — producing countries scored by tension with cascade arcs to the materials and companies exposed — and **maritime chokepoints** (bottom-left) — animated sea lanes through Hormuz, Malacca, the Taiwan Strait and more, with per-chokepoint trade-exposure bars. The **Financials** page (bottom-right) ranks every tracked company by financial-risk score alongside a revenue/margin/R&D/capex key-ratios table.*
+
+### Data & Analytics
+
+| Market Intelligence |
+|---|
+| ![Market Intelligence page: sector snapshot with quote time, top movers where gainers list only names that rose, market-cap leaders, and days of inventory](docs/screenshots/market-intel.png) |
+
+*Live Yahoo Finance quotes with their timestamp. Gainers and losers list only names that actually rose or fell, so an empty side says "No tracked name up". Panels with no free, citable source (lead times, utilisation) say so instead of showing numbers.*
 
 ---
 
