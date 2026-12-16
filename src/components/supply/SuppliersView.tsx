@@ -82,7 +82,14 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
   const scatter = scored.map((p) => ({
     name: p.name, x: p.buyers.length, y: p.overallRisk as number, inputs: p.riskInputs ?? 0,
     z: p.dependency.soleSource ? 2 : 1, color: BAND_COLOR[p.overallBand as RiskLevel], band: p.overallBand, sole: p.dependency.soleSource,
+    lbl: 0,
   }));
+  // Stagger labels of dots that sit on top of each other (same buyers, risk
+  // within a few points), so every name stays readable.
+  [...scatter].sort((a, b) => a.x - b.x || b.y - a.y).forEach((p, i, arr) => {
+    const prev = arr[i - 1];
+    if (prev && prev.x === p.x && prev.y - p.y < 6) p.lbl = prev.lbl + 1;
+  });
 
   // A plain function, not a component: rendering <Arrow /> from a value
   // created during render remounts it every pass (react-hooks/static-components).
@@ -126,11 +133,11 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
         </div>
         <div className="mt-2 h-[300px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart margin={{ top: 12, right: 20, bottom: 28, left: 8 }}>
+            <ScatterChart margin={{ top: 12, right: 40, bottom: 28, left: 8 }}>
               <ReferenceArea x1={buyersThresh} x2={maxBuyers} y1={66} y2={100} fill="#ef4444" fillOpacity={0.06} />
               <ReferenceLine x={buyersThresh} stroke="#334155" strokeDasharray="3 3" />
               <ReferenceLine y={66} stroke="#334155" strokeDasharray="3 3" />
-              <XAxis type="number" dataKey="x" name="Buyers" domain={[0, maxBuyers]} allowDecimals={false}
+              <XAxis type="number" dataKey="x" name="Buyers" domain={[0, maxBuyers + 0.6]} ticks={Array.from({ length: maxBuyers + 1 }, (_, i) => i)} allowDecimals={false}
                 tick={{ fontSize: 11, fill: "#8b98b8" }} label={{ value: "Dependent buyers →", position: "bottom", fontSize: 11, fill: "#64748b" }} />
               <YAxis type="number" dataKey="y" name="Risk" domain={[0, 100]}
                 tick={{ fontSize: 11, fill: "#8b98b8" }} label={{ value: "Overall risk ↑", angle: -90, position: "insideLeft", fontSize: 11, fill: "#64748b" }} />
@@ -156,7 +163,15 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                   <Cell key={s.name} fill={s.color} fillOpacity={selected?.name === s.name ? 1 : 0.7}
                     stroke={selected?.name === s.name ? "#e2e8f0" : "none"} strokeWidth={2} style={{ cursor: "pointer" }} />
                 ))}
-                <LabelList dataKey="name" position="right" style={{ fontSize: 10, fill: "#8b98b8" }} />
+                <LabelList
+                  dataKey="name"
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  content={(props: any) => {
+                    const lbl = scatter[props.index]?.lbl ?? 0;
+                    const x = Number(props.x) + Number(props.width) + 4, y = Number(props.y) + Number(props.height) / 2 + 3 + lbl * 11;
+                    return <text x={x} y={y} fontSize={10} fill="#8b98b8">{props.value}</text>;
+                  }}
+                />
               </Scatter>
             </ScatterChart>
           </ResponsiveContainer>

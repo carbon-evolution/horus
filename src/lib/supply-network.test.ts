@@ -70,3 +70,20 @@ test("short filing labels", () => {
   assert.equal(docShort("S-1/F-1 Risk Factors"), "S-1/F-1");
   assert.equal(docShort(null), "filing");
 });
+
+import { industryView } from "./supply-network";
+
+test("industry view keeps curated links and filing links between tracked companies only", () => {
+  const g = buildSupplyGraph(
+    [edge("Panasonic", "Tesla", "medium", "Cells")],
+    [
+      { ...fil("Ceva", "counterpart"), company: "Panasonic" },               // licensor naming Panasonic: any business line
+      { ...fil("CATL", "company"), company: "Tesla" },                       // tracked ↔ tracked
+    ],
+    ["Tesla", "Panasonic", "CATL"],
+  );
+  const { graph, hiddenFilingLinks } = industryView(g);
+  assert.deepEqual(graph.links.map((l) => `${l.source}->${l.target}`).sort(), ["CATL->Tesla", "Panasonic->Tesla"]);
+  assert.equal(hiddenFilingLinks, 1);
+  assert.ok(!graph.nodes.some((n) => n.name === "Ceva"));                    // orphaned node dropped
+});
