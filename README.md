@@ -166,6 +166,15 @@ Derived modules (risk register, composite scores, KPIs, supplier / material / fa
 
 ## 🗄️ Architecture
 
+### Network diagram
+
+![Horus network diagram: browser, Next.js app, Redis, Postgres, Prefect, ETL pipeline and outside data sources, with ports](docs/img/network-diagram.png)
+
+The Next.js app (port 4444) reads each dataset from Redis and falls back to Postgres. The Python ETL pipeline loads the
+curated seed data first, then fetches the outside sources, writes to Postgres and warms Redis. Prefect runs it daily at
+07:00 while `make prefect-server` and `make serve` are both running. Only Postgres and Redis run in Docker. Dashed lines
+are the optional, manual import of cyber incidents from [THOTH](https://github.com/carbon-evolution/THOTH).
+
 ### Data Flow
 
 ```
