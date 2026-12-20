@@ -23,7 +23,7 @@ services:
       retries: 20
 
   redis:
-    image: redis:7
+    image: redis:8
     container_name: scr_redis
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (see .env.example)}
