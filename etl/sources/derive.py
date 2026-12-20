@@ -81,7 +81,8 @@ def build_market_snapshot(companies: list[dict]) -> dict | None:
     total = sum(_cap_num(c.get("marketCap")) for c in rows) or 1.0
     top3 = sum(_cap_num(c.get("marketCap")) for c in by_cap[:3])
     ch = [c for c in rows if isinstance(c.get("change24h"), (int, float))]
-    yts = [c["changeYtd"] for c in rows if isinstance(c.get("changeYtd"), (int, float))]
+    yts = [c["changeYtd"] for c in rows
+           if c.get("ticker") != "Private" and isinstance(c.get("changeYtd"), (int, float))]
 
     def mover(c: dict) -> dict:
         return {"id": c["id"], "name": c["name"], "ticker": c.get("ticker", ""),
@@ -92,7 +93,7 @@ def build_market_snapshot(companies: list[dict]) -> dict | None:
         "tracked": len(rows),
         "advancers": sum(1 for c in ch if c["change24h"] > 0),
         "decliners": sum(1 for c in ch if c["change24h"] < 0),
-        "avgYtdPct": round(sum(yts) / len(yts), 1) if yts else 0.0,
+        "avgYtdPct": round(sum(yts) / len(yts), 1) if yts else None,
         "top3ConcentrationPct": round(top3 / total * 100, 1),
         # only names that actually rose / fell (a 0.00% or negative "gainer" was shown before, #112)
         "topGainers": [mover(c) for c in sorted(ch, key=lambda c: -c["change24h"]) if c["change24h"] > 0][:3],

@@ -9,11 +9,11 @@ function utilColor(pct: number) {
   return pct >= 95 ? "var(--risk-high)" : pct >= 80 ? "var(--risk-med)" : "var(--risk-low)";
 }
 
-function pctColor(v: number) {
-  return v > 0 ? "var(--pos)" : v < 0 ? "var(--neg)" : "var(--text-faint)";
+function pctColor(v: number | null) {
+  return v === null ? "var(--text-faint)" : v > 0 ? "var(--pos)" : v < 0 ? "var(--neg)" : "var(--text-faint)";
 }
-function fmtPct(v: number) {
-  return `${v > 0 ? "+" : ""}${v.toFixed(2)}%`;
+function fmtPct(v: number | null) {
+  return v === null ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(2)}%`;
 }
 
 export function MarketIntelView({ marketIntel: m }: { marketIntel: MarketIntel }) {

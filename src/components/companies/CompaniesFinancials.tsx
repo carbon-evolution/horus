@@ -8,6 +8,7 @@ import { StatTile } from "@/components/ui/StatTile";
 import { AiInsight } from "@/components/ui/AiInsight";
 import { FinancialPerformance } from "@/components/dashboard/FinancialPerformance";
 import { CompanyLink } from "@/components/ui/CompanyLink";
+import { financialTotals, keyRatios } from "@/lib/financial-ratios";
 
 const LINE_COLORS = ["#3b82f6", "#a78bfa", "#34d399", "#f59e0b", "#f87171"];
 
@@ -63,25 +64,14 @@ export function CompaniesFinancials({
     return row;
   });
 
-  const ratios = snapshot.map((s) => ({
-    company: s.company,
-    revenue: s.revenue,
-    profit: s.profit,
-    margin: s.revenue ? (s.profit / s.revenue) * 100 : 0,
-    rndPct: s.revenue && s.rnd != null ? (s.rnd / s.revenue) * 100 : null,
-    capex: s.capex,
-  }));
-
-  const totalRev = snapshot.reduce((n, s) => n + s.revenue, 0);
-  const totalProfit = snapshot.reduce((n, s) => n + s.profit, 0);
-  const avgMargin = totalRev ? (totalProfit / totalRev) * 100 : 0;
-  // R&D intensity over companies that report R&D only (Amazon, Panasonic… don't).
-  const withRnd = snapshot.filter((s) => s.rnd != null);
-  const rndRev = withRnd.reduce((n, s) => n + s.revenue, 0);
-  const avgRnd = rndRev ? (withRnd.reduce((n, s) => n + (s.rnd ?? 0), 0) / rndRev) * 100 : 0;
-  const topMargin = [...ratios].sort((a, b) => b.margin - a.margin)[0];
-  const topRnd = [...ratios].filter((r) => r.rndPct != null).sort((a, b) => (b.rndPct ?? 0) - (a.rndPct ?? 0))[0];
-  const lossmakers = ratios.filter((r) => r.profit < 0);
+  const ratios = keyRatios(snapshot);
+  const totals = financialTotals(snapshot);
+  const fixed = (v: number | null | undefined, digits = 1) => (v == null ? "—" : v.toFixed(digits));
+  const percent = (v: number | null | undefined) => (v == null ? "—" : `${v.toFixed(1)}%`);
+  const without = totals.withoutProfit.length ? `excl. ${totals.withoutProfit.join(", ")} (not reported)` : undefined;
+  const topMargin = ratios.filter((r) => r.margin != null).sort((a, b) => (b.margin ?? 0) - (a.margin ?? 0))[0];
+  const topRnd = ratios.filter((r) => r.rndPct != null).sort((a, b) => (b.rndPct ?? 0) - (a.rndPct ?? 0))[0];
+  const lossmakers = ratios.filter((r) => r.profit != null && r.profit < 0);
 
   // Financial-risk dimension of the composite score (0-100, higher = worse).
   const finRisk = companies
@@ -90,19 +80,21 @@ export function CompaniesFinancials({
     .sort((a, b) => b.risk - a.risk);
   const avgFinRisk = finRisk.length ? finRisk.reduce((s, r) => s + r.risk, 0) / finRisk.length : null;
   const summary =
-    `Tracked ${INDUSTRY_LABEL[industry]} leaders post $${totalRev.toFixed(0)}B combined revenue at a ${avgMargin.toFixed(1)}% aggregate net margin, reinvesting ${avgRnd.toFixed(1)}% of revenue into R&D. ` +
-    (topMargin ? `${topMargin.company} is the most profitable (${topMargin.margin.toFixed(1)}% margin), while ${topRnd?.company} invests most heavily in R&D (${topRnd?.rndPct?.toFixed(1)}% of revenue). ` : "") +
-    (lossmakers.length ? `${lossmakers.map((r) => r.company).join(", ")} ${lossmakers.length > 1 ? "are" : "is"} currently loss-making — a financial-risk flag.` : "All tracked leaders are profitable this period.");
+    `Tracked ${INDUSTRY_LABEL[industry]} leaders post $${fixed(totals.revenue, 0)}B combined revenue at a ${percent(totals.margin)} aggregate net margin, reinvesting ${percent(totals.rndPct)} of revenue into R&D. ` +
+    (topMargin ? `${topMargin.company} is the most profitable (${percent(topMargin.margin)} margin), while ${topRnd?.company} invests most heavily in R&D (${percent(topRnd?.rndPct)} of revenue). ` : "") +
+    (lossmakers.length ? `${lossmakers.map((r) => r.company).join(", ")} ${lossmakers.length > 1 ? "are" : "is"} currently loss-making — a financial-risk flag.` : totals.withoutProfit.length
+      ? `Every company that reported a profit figure is profitable; ${totals.withoutProfit.join(", ")} did not report one for all four quarters.`
+      : "All tracked leaders are profitable this period.");
 
   return (
     <div className="space-y-3">
       <PageHeader title="Financials" subtitle={`${INDUSTRY_LABEL[industry]} · comparative revenue, margins, R&D and capex`} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label="Combined Revenue" value={`$${totalRev.toFixed(0)}B`} icon="TrendingUp" accent="#34d399" />
-        <StatTile label="Combined Profit" value={`$${totalProfit.toFixed(0)}B`} icon="DollarSign" accent="#38bdf8" />
-        <StatTile label="Avg Net Margin" value={`${avgMargin.toFixed(1)}%`} icon="Percent" accent="#a78bfa" />
-        <StatTile label="Avg R&D Intensity" value={`${avgRnd.toFixed(1)}%`} icon="FlaskConical" accent="#f59e0b" />
+        <StatTile label="Combined Revenue" value={`$${fixed(totals.revenue, 0)}B`} icon="TrendingUp" accent="#34d399" />
+        <StatTile label="Combined Profit" value={totals.profit == null ? "—" : `$${fixed(totals.profit, 0)}B`} sub={without} icon="DollarSign" accent="#38bdf8" />
+        <StatTile label="Avg Net Margin" value={percent(totals.margin)} sub={without} icon="Percent" accent="#a78bfa" />
+        <StatTile label="Avg R&D Intensity" value={percent(totals.rndPct)} icon="FlaskConical" accent="#f59e0b" />
       </div>
 
       <AiInsight text={summary} />
@@ -164,10 +156,10 @@ export function CompaniesFinancials({
               <tr key={r.company} className="border-t border-[var(--panel-border)]">
                 <td className="py-2 font-medium"><CompanyLink name={r.company} /></td>
                 <td className="py-2 text-right tabular-nums">{r.revenue.toFixed(1)}</td>
-                <td className="py-2 text-right tabular-nums">{r.profit.toFixed(1)}</td>
-                <td className="py-2 text-right tabular-nums" style={{ color: r.margin >= 0 ? "var(--pos)" : "var(--neg)" }}>{r.margin.toFixed(1)}%</td>
-                <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{r.rndPct == null ? "—" : `${r.rndPct.toFixed(1)}%`}</td>
-                <td className="py-2 text-right tabular-nums">{r.capex == null ? "—" : r.capex.toFixed(1)}</td>
+                <td className="py-2 text-right tabular-nums">{fixed(r.profit)}</td>
+                <td className="py-2 text-right tabular-nums" style={{ color: r.margin == null ? "var(--text-faint)" : r.margin >= 0 ? "var(--pos)" : "var(--neg)" }}>{percent(r.margin)}</td>
+                <td className="py-2 text-right tabular-nums text-[var(--text-dim)]">{percent(r.rndPct)}</td>
+                <td className="py-2 text-right tabular-nums">{fixed(r.capex)}</td>
               </tr>
             ))}
           </tbody>

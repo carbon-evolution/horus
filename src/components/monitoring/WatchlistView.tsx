@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Star, Crosshair } from "lucide-react";
 import { useApp } from "@/lib/store";
+import { priceChange } from "@/lib/price-change";
 import { useIndustry } from "@/lib/industry-context";
 import { INDUSTRY_LABEL, type Company, type CompanyMeta } from "@/lib/types";
 import { useFocus, focusDim } from "@/lib/focus";
@@ -22,6 +23,7 @@ export function WatchlistView({ companies, metas }: { companies: Company[]; meta
     const m = metas[c.id];
     const on = watchlist.includes(c.id);
     const focused = c.id === focusId;
+    const ytd = priceChange(c.ticker, c.changeYtd);
     return (
       <li className={`flex items-center justify-between gap-3 py-2.5 transition-opacity ${focusDim(active, focused)}`}>
         <div className="flex min-w-0 items-center gap-3">
@@ -46,8 +48,8 @@ export function WatchlistView({ companies, metas }: { companies: Company[]; meta
         </div>
         <div className="flex shrink-0 items-center gap-4">
           <span className="text-sm tabular-nums">{c.marketCap}</span>
-          <span className="w-20 text-right text-sm tabular-nums" style={{ color: c.changeYtd >= 0 ? "var(--pos)" : "var(--neg)" }}>
-            {c.changeYtd === 0 ? "—" : `${c.changeYtd > 0 ? "+" : ""}${c.changeYtd.toFixed(1)}%`}
+          <span className="w-20 text-right text-sm tabular-nums" style={{ color: ytd.color }}>
+            {ytd.text}
           </span>
           {m?.exposure ? <RiskBadge level={m.exposure} /> : <span className="w-14 text-right text-xs text-[var(--text-faint)]">—</span>}
         </div>

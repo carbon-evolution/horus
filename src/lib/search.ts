@@ -57,7 +57,7 @@ export function searchGroups(industry: Industry, q: string, data: SearchData): G
   const finHits: Hit[] = data.financials
     .filter((f) => has(f.company) || wants(/revenue|profit|sales|income|margin|earnings/))
     .sort((a, b) => b.revenue - a.revenue).slice(0, GROUP_LIMIT)
-    .map((f) => ({ type: "Financials", label: f.company, sub: `Revenue $${f.revenue}B · Profit $${f.profit}B`, href: `${base}/companies/financials` }));
+    .map((f) => ({ type: "Financials", label: f.company, sub: `Revenue $${f.revenue}B · Profit ${f.profit == null ? "not reported" : `$${f.profit}B`}`, href: `${base}/companies/financials` }));
 
   const materialHits: Hit[] = data.materials.filter((m) => has(m.name) || has(m.category) || has(m.usedIn))
     .slice(0, GROUP_LIMIT)

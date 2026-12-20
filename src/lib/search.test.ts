@@ -85,3 +85,10 @@ test("every hit href stays inside the requested industry", () => {
     }
   }));
 });
+
+test("a company without a profit figure says so (#137)", () => {
+  const financials = [{ company: "Broadcom", revenue: 106.5, profit: null, rnd: null, capex: null }];
+  const groups = searchGroups("semiconductor", "broadcom", { ...data("semiconductor"), financials });
+  assert.match(JSON.stringify(groups), /Profit not reported/);
+  assert.doesNotMatch(JSON.stringify(groups), /null/);
+});

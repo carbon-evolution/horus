@@ -567,7 +567,7 @@ function FilingCheckPanel({ c }: { c: FinancialCheck }) {
           {c.status === "matches" ? "✓ Matches" : "⚠ Differs"}
         </span>{" "}
         — Yahoo Finance vs {c.url ? <a href={safeHref(c.url) ?? undefined} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">{c.authority}</a> : c.authority}
-        {c.maxDiffPct != null && <> · largest difference {c.maxDiffPct.toFixed(2)}%</>} · checked {c.checked}.
+        {c.maxDiffPct != null && (c.maxDiffPct === 0 ? " · the two agree exactly" : ` · largest difference ${c.maxDiffPct.toFixed(2)}%`)} · checked {c.checked}.
         {c.status === "differs" && " Where they differ, the filing figure is the one shown above."}
       </p>
       <div className="overflow-x-auto">
@@ -577,10 +577,10 @@ function FilingCheckPanel({ c }: { c: FinancialCheck }) {
               <th className="py-1 pr-3 text-left font-normal">Period</th>
               <th className="py-1 pr-3 text-right font-normal">Revenue: filing</th>
               <th className="py-1 pr-3 text-right font-normal">Yahoo</th>
-              <th className="py-1 pr-3 text-right font-normal">Δ</th>
+              <th className="py-1 pr-3 text-right font-normal">Yahoo vs filing</th>
               <th className="py-1 pr-3 text-right font-normal">Net profit: filing</th>
               <th className="py-1 pr-3 text-right font-normal">Yahoo</th>
-              <th className="py-1 pr-3 text-right font-normal">Δ</th>
+              <th className="py-1 pr-3 text-right font-normal">Yahoo vs filing</th>
             </tr>
           </thead>
           <tbody>

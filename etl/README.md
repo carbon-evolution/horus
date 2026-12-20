@@ -25,7 +25,7 @@ docker run --rm -v "$PWD:/w" -w /w python:3.14-slim sh -c \
 ```bash
 make up             # start postgres + redis
 make ingest         # dump fixtures -> migrate -> seed -> entity sync -> real fetchers -> warm
-make ingest.yahoo   # refresh ONE source (+warm): .wikidata .patentsview .comtrade .gdelt .derive
+make ingest.yahoo   # refresh ONE source (+ the later stages that add to its data, +warm): .wikidata .patentsview .comtrade .gdelt .derive
 make psql           # inspect the database
 make down           # stop services
 ```

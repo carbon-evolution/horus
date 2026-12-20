@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useIndustry } from "@/lib/industry-context";
+import { priceChange } from "@/lib/price-change";
 import { INDUSTRY_LABEL, type AlertItem, type Company, type RawMaterial, type Policy } from "@/lib/types";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -86,15 +87,18 @@ export function ReportsView({
                 <h3 className="mb-1 font-semibold">Company Snapshot</h3>
                 <table className="w-full">
                   <tbody>
-                    {companies.map((c) => (
-                      <tr key={c.id} className="border-t border-[var(--panel-border)]">
-                        <td className="py-1.5">{c.name}</td>
-                        <td className="py-1.5 text-right tabular-nums">{c.marketCap}</td>
-                        <td className="py-1.5 text-right tabular-nums" style={{ color: c.changeYtd >= 0 ? "var(--pos)" : "var(--neg)" }}>
-                          {c.changeYtd === 0 ? "—" : `${c.changeYtd > 0 ? "+" : ""}${c.changeYtd.toFixed(1)}% YTD`}
-                        </td>
-                      </tr>
-                    ))}
+                    {companies.map((c) => {
+                      const ytd = priceChange(c.ticker, c.changeYtd);
+                      return (
+                        <tr key={c.id} className="border-t border-[var(--panel-border)]">
+                          <td className="py-1.5">{c.name}</td>
+                          <td className="py-1.5 text-right tabular-nums">{c.marketCap}</td>
+                          <td className="py-1.5 text-right tabular-nums" style={{ color: ytd.color }}>
+                            {ytd.text.endsWith("%") ? `${ytd.text} YTD` : ytd.text}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </section>

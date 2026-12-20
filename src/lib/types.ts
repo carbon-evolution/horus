@@ -23,8 +23,8 @@ export interface Company {
   ticker: string;
   marketCap: string;
   price: string;
-  change24h: number;
-  changeYtd: number;
+  change24h: number | null; // null: no price history
+  changeYtd: number | null;
 }
 
 export type FacilityType = "fab" | "backend" | "rnd" | "hq" | "refinery";
@@ -85,7 +85,7 @@ export interface SankeyData {
 export interface FinancialSeriesPoint {
   company: string;
   revenue: number;
-  profit: number;
+  profit: number | null; // null when one of the four quarters has no figure
   rnd: number | null; // null when not reported (e.g. Amazon has no R&D line)
   capex: number | null;
   asOf?: string; // last quarter in the TTM sum
@@ -447,7 +447,7 @@ export interface MarketSnapshot {
   tracked: number;             // # companies with a market cap
   advancers: number;           // 24h up
   decliners: number;           // 24h down
-  avgYtdPct: number;           // mean YTD % across tracked companies
+  avgYtdPct: number | null;         // mean YTD % across tracked companies
   top3ConcentrationPct: number; // share of total cap held by the 3 largest
   topGainers: MarketMover[];   // best 24h movers (only names that rose)
   asOf?: string;
