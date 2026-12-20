@@ -18,8 +18,9 @@ def normalize_company(raw: dict) -> dict:
         "id": raw["id"], "name": raw["name"], "ticker": raw["ticker"],
         "marketCap": fmt_cap(raw["market_cap"]),
         "price": f"{sym}{raw['price']:,.2f}",
-        "change24h": round(raw["change24h"], 2),
-        "changeYtd": round(raw["changeYtd"], 2),
+        # None = Yahoo sent no price history; 0 would read as "unchanged" (#134)
+        "change24h": None if raw["change24h"] is None else round(raw["change24h"], 2),
+        "changeYtd": None if raw["changeYtd"] is None else round(raw["changeYtd"], 2),
     }
 
 
@@ -57,14 +58,19 @@ def _ttm(df, row_names) -> float:
     return 0.0
 
 
+def _closes(ticker, period: str) -> list[float]:
+    """Closing prices, oldest first; empty when Yahoo sends no history."""
+    hist = ticker.history(period=period)
+    return [float(v) for v in hist["Close"].dropna()] if "Close" in hist else []
+
+
 def _fetch_one(ent: dict) -> tuple[dict, dict]:
     t = yf.Ticker(ent["ticker"])
     info = t.fast_info
-    hist = t.history(period="ytd")
-    prev = t.history(period="5d")["Close"]
+    ytd, last5 = _closes(t, "ytd"), _closes(t, "5d")
     price = float(info["lastPrice"])
-    change24h = (price / float(prev.iloc[-2]) - 1) * 100 if len(prev) >= 2 else 0.0
-    change_ytd = (price / float(hist["Close"].iloc[0]) - 1) * 100 if len(hist) else 0.0
+    change24h = (price / last5[-2] - 1) * 100 if len(last5) >= 2 else None
+    change_ytd = (price / ytd[0] - 1) * 100 if ytd else None
     inc = t.quarterly_income_stmt
     cf = t.quarterly_cashflow
     cur = str(info.get("currency") or "USD")  # price / market-cap currency

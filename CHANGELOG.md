@@ -4,6 +4,13 @@ All notable changes to HORUS. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+### Fixed
+
+- **A missing price history is no longer stored as 0%** (#134). It showed listed companies as "Private". Screens now
+  show "—" when there is no figure and 0.0% for a real zero, and the sector's average YTD leaves out private companies.
+- **Refreshing one source keeps the data that later stages add** (#135). `make ingest.yahoo`, `.derive`, `.comtrade`,
+  `.gdelt`, `.sec`, `.sec_facts` and `.patentsview` also re-run those stages, and report any that fail.
+
 ## 0.2.0 - 2026-12-20
 
 **Upgrading needs action:** set `POSTGRES_PASSWORD` and `REDIS_PASSWORD` first. See "Upgrade notes" below.

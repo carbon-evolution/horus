@@ -23,8 +23,8 @@ export interface Company {
   ticker: string;
   marketCap: string;
   price: string;
-  change24h: number;
-  changeYtd: number;
+  change24h: number | null; // null: no price history
+  changeYtd: number | null;
 }
 
 export type FacilityType = "fab" | "backend" | "rnd" | "hq" | "refinery";
@@ -447,7 +447,7 @@ export interface MarketSnapshot {
   tracked: number;             // # companies with a market cap
   advancers: number;           // 24h up
   decliners: number;           // 24h down
-  avgYtdPct: number;           // mean YTD % across tracked companies
+  avgYtdPct: number | null;         // mean YTD % across tracked companies
   top3ConcentrationPct: number; // share of total cap held by the 3 largest
   topGainers: MarketMover[];   // best 24h movers (only names that rose)
   asOf?: string;

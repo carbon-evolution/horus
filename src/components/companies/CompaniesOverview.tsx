@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { Crosshair } from "lucide-react";
 import { useFocus, focusDim } from "@/lib/focus";
+import { priceChange } from "@/lib/price-change";
 import { useIndustry } from "@/lib/industry-context";
 import { safeHref } from "@/lib/safe-href";
 import { INDUSTRY_LABEL, type Company, type CompanyMeta, type Scores, type Facility, type AlertItem } from "@/lib/types";
@@ -102,7 +103,7 @@ export function CompaniesOverview({
           <tbody>
             {withScore.map(({ c, m, s }, i) => {
               const focused = c.id === focusId;
-              const up = c.changeYtd >= 0;
+              const ytd = priceChange(c.ticker, c.changeYtd);
               return (
                 <tr
                   key={c.id}
@@ -136,8 +137,8 @@ export function CompaniesOverview({
                   <td className="py-2 pr-3"><ScoreCell v={s?.esg} /></td>
                   <td className="py-2 pr-3"><ScoreCell v={s?.geopolitical} /></td>
                   <td className="py-2 pr-3 text-right tabular-nums font-medium">{c.marketCap}</td>
-                  <td className="py-2 text-right tabular-nums" style={{ color: c.changeYtd === 0 ? "var(--text-faint)" : up ? "var(--pos)" : "var(--neg)" }}>
-                    {c.changeYtd === 0 ? "Private" : `${up ? "+" : ""}${c.changeYtd.toFixed(1)}%`}
+                  <td className="py-2 text-right tabular-nums" style={{ color: ytd.color }}>
+                    {ytd.text}
                   </td>
                 </tr>
               );

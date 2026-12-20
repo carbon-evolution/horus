@@ -1,12 +1,12 @@
 "use client";
 import type { Company } from "@/lib/types";
 import { useFocus, focusDim } from "@/lib/focus";
+import { priceChange } from "@/lib/price-change";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 
-function pct(n: number) {
-  if (n === 0) return <span className="text-[var(--text-faint)]">—</span>;
-  const up = n >= 0;
-  return <span style={{ color: up ? "var(--pos)" : "var(--neg)" }}>{`${up ? "+" : ""}${n.toFixed(2)}%`}</span>;
+function pct(ticker: string, n: number | null) {
+  const { text, color } = priceChange(ticker, n, 2);
+  return <span style={{ color }}>{text}</span>;
 }
 
 export function MarketSnapshot({ companies }: { companies: Company[] }) {
@@ -46,8 +46,8 @@ export function MarketSnapshot({ companies }: { companies: Company[] }) {
                 </td>
                 <td className="py-1.5 text-right tabular-nums">{c.marketCap}</td>
                 <td className="py-1.5 text-right tabular-nums text-[var(--text-dim)]">{c.price}</td>
-                <td className="py-1.5 text-right tabular-nums">{pct(c.change24h)}</td>
-                <td className="py-1.5 text-right tabular-nums">{pct(c.changeYtd)}</td>
+                <td className="py-1.5 text-right tabular-nums">{pct(c.ticker, c.change24h)}</td>
+                <td className="py-1.5 text-right tabular-nums">{pct(c.ticker, c.changeYtd)}</td>
               </tr>
             );
           })}

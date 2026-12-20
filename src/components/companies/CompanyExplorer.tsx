@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Crosshair } from "lucide-react";
 import { useFocus } from "@/lib/focus";
+import { priceChange } from "@/lib/price-change";
 import { useIndustry } from "@/lib/industry-context";
 import { INDUSTRY_LABEL, type Company, type CompanyMeta, type RiskLevel } from "@/lib/types";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -77,13 +78,11 @@ export function CompanyExplorer({ companies, metas }: { companies: Company[]; me
       key: "changeYtd",
       header: "YTD %",
       align: "right",
-      sortValue: (r) => r.changeYtd,
-      render: (r) =>
-        r.changeYtd === 0 ? (
-          <span className="text-[var(--text-faint)]">Private</span>
-        ) : (
-          <span style={{ color: r.changeYtd >= 0 ? "var(--pos)" : "var(--neg)" }}>{`${r.changeYtd >= 0 ? "+" : ""}${r.changeYtd.toFixed(1)}%`}</span>
-        ),
+      sortValue: (r) => r.changeYtd ?? 0,
+      render: (r) => {
+        const { text, color } = priceChange(r.ticker, r.changeYtd);
+        return <span style={{ color }}>{text}</span>;
+      },
     },
     { key: "health", header: "Health", align: "right", sortValue: (r) => metas[r.id]?.healthScore ?? -1,
       render: (r) => (typeof metas[r.id]?.healthScore === "number" ? `${metas[r.id].healthScore}/100` : <span className="text-[var(--text-faint)]">—</span>) },
