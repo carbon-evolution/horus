@@ -1,9 +1,29 @@
 # Changelog
 
-All notable changes to HORUS. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
-HORUS has no tagged releases yet, so everything is under **Unreleased** on `main`.
+All notable changes to HORUS. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
+
+## 0.2.0 - 2026-12-20
+
+**Upgrading needs action:** set `POSTGRES_PASSWORD` and `REDIS_PASSWORD` first. See "Upgrade notes" below.
+
+### Added
+
+- **Links from filings.** Suppliers, customers and partners that companies name in SEC filings appear in the Supply
+  Chain Network, the 3D map and the Suppliers page, with a link to each filing (#74, #76, #80). The hand-entered links
+  are checked against annual reports (#110).
+- **Financials from government filings:** up to 8 reported quarters per listed company, from SEC EDGAR, Korea OpenDART
+  and others, and a computed health score (#84).
+- **Deals and partnerships** from SEC 8-K, Korea DART and headlines (#86), and **news** for private companies and
+  China and Hong Kong exchange announcements (#88).
+- **Trade data:** US goods trade by country (#102), WITS import tariffs and company-stated patent counts (#100), WTO
+  export restrictions per material (#104) and product regulations (#106).
+
+### Removed
+
+- **Invented figures are gone.** Generated or unsourced prices, spend, performance, risk and ESG values were replaced by
+  real sources (World Bank, INFORM, NVD, UN Comtrade) or by "no data" (#82, #90, #92, #94, #96, #98, #112).
 
 ### Changed
 
