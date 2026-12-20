@@ -85,7 +85,7 @@ export interface SankeyData {
 export interface FinancialSeriesPoint {
   company: string;
   revenue: number;
-  profit: number;
+  profit: number | null; // null when one of the four quarters has no figure
   rnd: number | null; // null when not reported (e.g. Amazon has no R&D line)
   capex: number | null;
   asOf?: string; // last quarter in the TTM sum
