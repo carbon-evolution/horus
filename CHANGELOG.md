@@ -5,6 +5,12 @@ HORUS has no tagged releases yet, so everything is under **Unreleased** on `main
 
 ## Unreleased
 
+### Fixed
+
+- **Pages load when Redis is down** (#127). Redis errors, slow answers (over 0.5 s) and unreadable cached values
+  fall back to Postgres instead of holding the page for over a minute and returning a 500. The web app reconnects
+  by itself when Redis returns.
+
 ### Security
 
 - **No default credentials** (#61). `docker-compose.yml` requires `POSTGRES_PASSWORD` and `REDIS_PASSWORD`

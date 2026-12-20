@@ -17,14 +17,20 @@ export const datasetKey = (industry: string, dataset: string) => `scr:${industry
 /**
  * Hit the cache first; on a miss read Postgres (bound parameters only) and
  * re-warm the cache with `ttl` seconds. Returns `fallback` when the row is absent.
+ * The cache is optional: if it is down, slow or holds something unreadable, the
+ * answer comes from Postgres (#127). The client reports its own connection errors.
  */
 export async function readDatasetWith<T>(
   cache: CacheClient, sql: SqlClient, ttl: number,
   industry: string, dataset: string, fallback: T,
 ): Promise<T> {
   const key = datasetKey(industry, dataset);
-  const cached = await cache.get(key);
-  if (cached !== null) return JSON.parse(cached) as T;
+  try {
+    const cached = await cache.get(key);
+    if (cached !== null) return JSON.parse(cached) as T;
+  } catch {
+    // fall through to Postgres
+  }
 
   const res = await sql.query<{ payload: T }>(
     "select payload from industry_dataset where industry=$1 and dataset=$2",
@@ -33,6 +39,10 @@ export async function readDatasetWith<T>(
   if (!res.rowCount) return fallback;
 
   const payload = res.rows[0].payload;
-  await cache.set(key, JSON.stringify(payload), "EX", ttl);
+  try {
+    await cache.set(key, JSON.stringify(payload), "EX", ttl);
+  } catch {
+    // not cached this time; the payload is still good
+  }
   return payload;
 }

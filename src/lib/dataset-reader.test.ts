@@ -55,3 +55,28 @@ test("hostile identifiers stay data: they only appear in the key and the bound p
   assert.deepEqual(f.queries[0].params, [evil, "kpis"]);
   assert.equal(datasetKey("ai", "kpis"), "scr:ai:kpis");
 });
+
+// Redis is only a cache: whatever it does, a healthy Postgres must still answer (#127).
+const down = async () => { throw new Error("connect ECONNREFUSED"); };
+
+test("a cache that is down falls back to Postgres", async () => {
+  const f = fakes({ "ai/kpis": [1] });
+  assert.deepEqual(await readDatasetWith({ get: down, set: down }, f.sql, 60, "ai", "kpis", []), [1]);
+});
+
+test("a failed cache write does not fail the read", async () => {
+  const f = fakes({ "ai/kpis": [1] });
+  assert.deepEqual(await readDatasetWith({ ...f.cache, set: down }, f.sql, 60, "ai", "kpis", []), [1]);
+});
+
+test("an unreadable cached value is replaced from Postgres", async () => {
+  const f = fakes({ "ai/kpis": [1] });
+  f.store.set("scr:ai:kpis", '{"cut off');
+  assert.deepEqual(await readDatasetWith(f.cache, f.sql, 60, "ai", "kpis", []), [1]);
+  assert.equal(f.store.get("scr:ai:kpis"), "[1]");
+});
+
+test("a Postgres error is still reported", async () => {
+  const f = fakes({});
+  await assert.rejects(() => readDatasetWith(f.cache, { query: down }, 60, "ai", "kpis", []), /ECONNREFUSED/);
+});
