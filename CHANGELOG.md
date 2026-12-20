@@ -5,6 +5,13 @@ HORUS has no tagged releases yet, so everything is under **Unreleased** on `main
 
 ## Unreleased
 
+### Changed
+
+- **Works on phones and by keyboard** (#130). Below 768 px the sidebar opens from a menu button instead of covering
+  two thirds of the screen. Table rows and sort headers work with Tab, Enter and Space, and the sort order is
+  announced. The sidebar's Data Sources list no longer shows green dots, which were the same whatever the sources'
+  real state; it links to the Data Sources page.
+
 ### Fixed
 
 - **Pages load when Redis is down** (#127). Redis errors, slow answers (over 0.5 s) and unreadable cached values

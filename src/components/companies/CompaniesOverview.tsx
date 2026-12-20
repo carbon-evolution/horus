@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
 import { RiskBadge } from "@/components/ui/RiskBadge";
+import { CompanyLink } from "@/components/ui/CompanyLink";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { AiInsight } from "@/components/ui/AiInsight";
 import { ManufacturingFootprint } from "@/components/dashboard/ManufacturingFootprint";
@@ -111,13 +112,13 @@ export function CompaniesOverview({
                   <td className="py-2 pr-3 tabular-nums text-[var(--text-faint)]">{i + 1}</td>
                   <td className="py-2 pr-3">
                     <div className="flex items-center gap-2.5">
-                      <button onClick={(e) => { e.stopPropagation(); toggleFocus(c.id); }} title="Focus across pages"
+                      <button onClick={(e) => { e.stopPropagation(); toggleFocus(c.id); }} title="Focus across pages" aria-label={`Focus on ${c.name} across pages`} aria-pressed={focused}
                         className={focused ? "text-[var(--accent)]" : "text-[var(--text-faint)] hover:text-[var(--text-dim)]"}>
                         <Crosshair size={13} />
                       </button>
                       <CompanyLogo id={c.id} name={c.name} size={24} />
                       <div>
-                        <div className="font-medium">{c.name}</div>
+                        <CompanyLink name={c.name} className="font-medium" />
                         <div className="text-[10px] text-[var(--text-faint)]">{c.ticker} · {m?.hq}</div>
                       </div>
                     </div>

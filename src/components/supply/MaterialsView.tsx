@@ -8,6 +8,7 @@ import { useIndustry } from "@/lib/industry-context";
 import { INDUSTRY_LABEL, type RawMaterial, type RiskLevel, type WtoQr } from "@/lib/types";
 import { safeHref } from "@/lib/safe-href";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SortTh } from "@/components/ui/SortTh";
 import { Panel } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
 import { RiskBadge } from "@/components/ui/RiskBadge";
@@ -93,10 +94,6 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
 
   // A plain function, not a component: rendering <Arrow /> from a value
   // created during render remounts it every pass (react-hooks/static-components).
-  const arrow = (k: SortKey) => (
-    <span className="ml-0.5 text-[9px] text-[var(--text-faint)]">{sortKey === k ? (sortDir === 1 ? "▲" : "▼") : "↕"}</span>
-  );
-
   return (
     <div className="space-y-3">
       <PageHeader title="Raw Materials" subtitle={`${INDUSTRY_LABEL[industry]} · critical commodities, pricing and sourcing concentration`} />
@@ -160,11 +157,11 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-[11px] text-[var(--text-dim)]">
-                <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("name")}>Material{arrow("name")}</th>
-                <th className="cursor-pointer pb-2 pr-3 text-right font-medium" onClick={() => toggleSort("price")}>Spot price{arrow("price")}</th>
-                <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("concentration")}>Concentration{arrow("concentration")}</th>
-                <th className="cursor-pointer pb-2 pr-3 text-right font-medium" onClick={() => toggleSort("strategic")} title="World Bank WGI political instability of the producing countries, weighted by share">Producer risk{arrow("strategic")}</th>
-                <th className="cursor-pointer pb-2 text-right font-medium" onClick={() => toggleSort("risk")}>Risk{arrow("risk")}</th>
+                <SortTh active={sortKey === "name"} ascending={sortDir === 1} onSort={() => toggleSort("name")}>Material</SortTh>
+                <SortTh active={sortKey === "price"} ascending={sortDir === 1} onSort={() => toggleSort("price")} right>Spot price</SortTh>
+                <SortTh active={sortKey === "concentration"} ascending={sortDir === 1} onSort={() => toggleSort("concentration")}>Concentration</SortTh>
+                <SortTh active={sortKey === "strategic"} ascending={sortDir === 1} onSort={() => toggleSort("strategic")} right title="World Bank WGI political instability of the producing countries, weighted by share">Producer risk</SortTh>
+                <SortTh active={sortKey === "risk"} ascending={sortDir === 1} onSort={() => toggleSort("risk")} right last>Risk</SortTh>
               </tr>
             </thead>
             <tbody>
@@ -174,7 +171,7 @@ export function MaterialsView({ materials }: { materials: RawMaterial[] }) {
                   <tr key={m.id} onClick={() => setSelectedId(m.id)}
                     className={`cursor-pointer border-t border-[var(--panel-border)] transition-colors ${sel ? "bg-[var(--accent)]/10" : "hover:bg-[var(--panel-2)]"}`}>
                     <td className="py-2 pr-3">
-                      <div className="font-medium">{m.name}</div>
+                      <button type="button" aria-pressed={sel} className="cursor-pointer text-left font-medium">{m.name}</button>
                       <div className="text-[10px] text-[var(--text-faint)]">{m.category} · {m.usedIn}</div>
                     </td>
                     <td className="py-2 pr-3 text-right">
