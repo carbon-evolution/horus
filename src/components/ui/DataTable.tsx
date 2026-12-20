@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { ArrowUpDown, Search } from "lucide-react";
+import { rowAction } from "@/lib/row-action";
 
 export interface Column<T> {
   key: string;
@@ -75,7 +76,7 @@ export function DataTable<T>({
           <thead>
             <tr className="text-[11px] text-[var(--text-dim)]">
               {columns.map((c) => (
-                <th key={c.key} className={`pb-2 font-medium ${c.align === "right" ? "text-right" : "text-left"}`}>
+                <th key={c.key} aria-sort={sort?.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined} className={`pb-2 font-medium ${c.align === "right" ? "text-right" : "text-left"}`}>
                   {c.sortValue ? (
                     <button onClick={() => toggleSort(c.key)} className={`inline-flex items-center gap-1 hover:text-[var(--text)] ${c.align === "right" ? "flex-row-reverse" : ""}`}>
                       {c.header}
@@ -92,7 +93,7 @@ export function DataTable<T>({
             {view.map((r) => (
               <tr
                 key={rowKey(r)}
-                onClick={onRowClick ? () => onRowClick(r) : undefined}
+                {...(onRowClick ? rowAction(() => onRowClick(r)) : {})}
                 className={`border-t border-[var(--panel-border)] ${onRowClick ? "cursor-pointer hover:bg-white/[0.03]" : ""}`}
               >
                 {columns.map((c) => (

@@ -12,6 +12,8 @@ import { docShort } from "@/lib/supply-network";
 import { PartnerChips } from "@/components/companies/SupplierNetwork";
 import { useFocus } from "@/lib/focus";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { rowAction } from "@/lib/row-action";
+import { SortTh } from "@/components/ui/SortTh";
 import { Panel } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
 import { RiskBadge } from "@/components/ui/RiskBadge";
@@ -93,10 +95,6 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
 
   // A plain function, not a component: rendering <Arrow /> from a value
   // created during render remounts it every pass (react-hooks/static-components).
-  const arrow = (k: SortKey) => (
-    <span className="ml-0.5 text-[9px] text-[var(--text-faint)]">{sortKey === k ? (sortDir === 1 ? "▲" : "▼") : "↕"}</span>
-  );
-
   // buyer → supplier network (multi-tier edges) — kept as a secondary view
   // Buyers: curated edges plus every company whose SEC filings name suppliers (#76).
   const buyers = useMemo(
@@ -184,10 +182,10 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-[11px] text-[var(--text-dim)]">
-                <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("name")}>Supplier{arrow("name")}</th>
-                <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("tier")}>Tier{arrow("tier")}</th>
-                <th className="cursor-pointer pb-2 pr-3 text-right font-medium" onClick={() => toggleSort("buyers")}>Buyers{arrow("buyers")}</th>
-                <th className="cursor-pointer pb-2 pr-3 font-medium" onClick={() => toggleSort("risk")}>Overall risk{arrow("risk")}</th>
+                <SortTh active={sortKey === "name"} ascending={sortDir === 1} onSort={() => toggleSort("name")}>Supplier</SortTh>
+                <SortTh active={sortKey === "tier"} ascending={sortDir === 1} onSort={() => toggleSort("tier")}>Tier</SortTh>
+                <SortTh active={sortKey === "buyers"} ascending={sortDir === 1} onSort={() => toggleSort("buyers")} right>Buyers</SortTh>
+                <SortTh active={sortKey === "risk"} ascending={sortDir === 1} onSort={() => toggleSort("risk")}>Overall risk</SortTh>
                 <th className="pb-2 text-right font-medium" title="Sub-scores with a sourced value (financial, cyber, ESG, political, disaster)">Inputs</th>
               </tr>
             </thead>
@@ -199,7 +197,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
                     className={`cursor-pointer border-t border-[var(--panel-border)] transition-colors ${sel ? "bg-[var(--accent)]/10" : "hover:bg-[var(--panel-2)]"}`}>
                     <td className="py-2 pr-3">
                       <div className="flex items-center gap-1.5 font-medium">
-                        {p.name}
+                        <button type="button" aria-pressed={sel} className="cursor-pointer text-left font-medium">{p.name}</button>
                         {p.dependency.soleSource && <span className="rounded bg-[#f8717122] px-1 text-[9px] font-semibold text-[#f87171]" title="No other supplier of this input in the curated link list">NO ALT.</span>}
                       </div>
                       <div className="text-[10px] text-[var(--text-faint)]">{p.country ?? "country n/a"} · {p.products.slice(0, 2).join(", ")}</div>
@@ -315,7 +313,7 @@ export function SuppliersView({ edges, profiles, filings = [] }: { edges: Suppli
             </thead>
             <tbody>
               {rows.map((e, i) => (
-                <tr key={i} onClick={() => setSelName(e.supplier)}
+                <tr key={i} {...rowAction(() => setSelName(e.supplier))}
                   className={`cursor-pointer border-t border-[var(--panel-border)] transition-colors hover:bg-[var(--panel-2)]`}>
                   <td className="py-2 pr-3 font-medium"><CompanyLink name={e.supplier} /></td>
                   <td className="py-2 pr-3"><span className="rounded bg-[var(--panel-2)] px-1.5 py-0.5 text-[11px] text-[var(--text-dim)]">Tier {e.tier}</span></td>

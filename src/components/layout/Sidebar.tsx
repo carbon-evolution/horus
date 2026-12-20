@@ -48,21 +48,22 @@ function IndustrySelector() {
   );
 }
 
-function DataSourceHealth() {
+function DataSourceList() {
+  // No status here: the sidebar does not know it. The page it links to does.
+  const industry = useIndustry();
   return (
-    <div className="px-3">
+    <Link href={`/${industry}/analytics/sources`} className="block px-3" title="See when each source last answered">
       <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
         Data Sources
       </div>
       <div className="grid grid-cols-2 gap-1">
         {DATA_SOURCES.slice(0, 6).map((s) => (
           <div key={s} className="flex items-center gap-1.5 rounded-md bg-[var(--panel-2)] px-2 py-1">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--pos)]" />
             <span className="truncate text-[10px] text-[var(--text-dim)]">{s}</span>
           </div>
         ))}
       </div>
-    </div>
+    </Link>
   );
 }
 
@@ -92,6 +93,7 @@ function NavGroupItem({ group }: { group: (typeof NAV)[number] }) {
     <div>
       <button
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
         className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
           childActive ? "text-[var(--text)]" : "text-[var(--text-dim)] hover:bg-white/5 hover:text-[var(--text)]"
         }`}
@@ -142,7 +144,7 @@ export function Sidebar() {
       {/* Footer controls */}
       <div className="space-y-3 border-t border-[var(--panel-border)] py-3">
         <IndustrySelector />
-        <DataSourceHealth />
+        <DataSourceList />
       </div>
     </aside>
   );

@@ -39,7 +39,7 @@ export function MarketSnapshot({ companies }: { companies: Company[] }) {
                   <div className="flex items-center gap-2">
                     <CompanyLogo id={c.id} name={c.name} size={22} />
                     <div>
-                      <div className={`font-medium ${focused ? "text-[var(--accent)]" : ""}`}>{c.name}</div>
+                      <button type="button" aria-pressed={focused} className={`cursor-pointer text-left font-medium ${focused ? "text-[var(--accent)]" : ""}`}>{c.name}</button>
                       <div className="text-[10px] text-[var(--text-faint)]">{c.ticker}</div>
                     </div>
                   </div>
