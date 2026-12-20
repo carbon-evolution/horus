@@ -16,9 +16,11 @@ import time
 from datetime import date, timedelta
 
 from config import CACHE_DIR
+from sources.base import record
 
 log = logging.getLogger(__name__)
 
+FEED = "epingalert.org"  # name in feed_sync
 API = "https://api.wto.org/eping/notifications/search"
 LINK = "https://epingalert.org/en/Search?viewData={symbol}"
 SOURCE = "WTO ePing (TBT/SPS notifications)"
@@ -75,6 +77,7 @@ def merge(batches: list[tuple[str, list[dict]]]) -> list[dict]:
 def fetch(hs: str, since: str, http=None) -> list[dict]:
     path = CACHE_DIR / f"wto_eping_{hs}_{since}.json"
     if path.exists() and time.time() - path.stat().st_mtime < 86400:
+        record(FEED, True, path.stat().st_mtime)
         return json.loads(path.read_text())
     import requests
     http = http or requests
@@ -92,6 +95,7 @@ def fetch(hs: str, since: str, http=None) -> list[dict]:
         page += 1
     CACHE_DIR.mkdir(exist_ok=True)
     path.write_text(json.dumps(items))
+    record(FEED, True)
     return items
 
 
@@ -106,5 +110,6 @@ def run(industry: str = "semiconductor", today: date | None = None) -> dict:
             batches.append((hs, fetch(hs, since)))
         except Exception as e:  # noqa: BLE001 - one code failing must not drop the rest
             log.warning("ePing %s: %s", hs, e)
+            record(FEED, False)
     rows = merge(batches)
     return {"regNotices": rows} if rows else {}

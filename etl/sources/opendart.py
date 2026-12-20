@@ -10,12 +10,15 @@ Read-modify-write: merges onto whatever sec.py already wrote to filings/alerts
 (per-source isolation — a DART failure keeps the SEC data intact)."""
 import io
 import json
+import logging
 import zipfile
 import xml.etree.ElementTree as ET
 import entities
 from config import DART_API_KEY, CACHE_DIR
 from real_loader import read_dataset
-from sources.base import get_json, UA
+from sources.base import FetchError, get_json, UA
+
+log = logging.getLogger(__name__)
 
 LIST = "https://opendart.fss.or.kr/api/list.json"
 CORPCODE = "https://opendart.fss.or.kr/api/corpCode.xml"
@@ -115,17 +118,23 @@ def run(industry: str = "semiconductor") -> dict:
     filings = dict(read_dataset(industry, "filings") or {})
     existing_alerts = list(read_dataset(industry, "alerts") or [])
     new_alerts: list[tuple[str, dict]] = []
-    idx = 1
+    idx, asked, failed = 1, 0, []
     for e in ents:
         corp = codes.get(_korean(e))
         if not corp:
             continue
-        data = get_json(
-            LIST, f"dart_list_{corp}",
-            params={"crtfc_key": DART_API_KEY, "corp_code": corp,
-                    "bgn_de": "20230101", "page_count": "100"},
-            max_age_h=24, throttle_s=0.3,
-        )
+        asked += 1
+        try:
+            data = get_json(
+                LIST, f"dart_list_{corp}",
+                params={"crtfc_key": DART_API_KEY, "corp_code": corp,
+                        "bgn_de": "20230101", "page_count": "100"},
+                max_age_h=24, throttle_s=0.3,
+            )
+        except FetchError as err:  # keep this company's previous filings, go on with the rest
+            log.warning("DART %s: %s", e["name"], err)
+            failed.append(str(err))
+            continue
         per_company: list[dict] = []
         picked_alert = False
         for it in data.get("list", []):
@@ -156,6 +165,8 @@ def run(industry: str = "semiconductor") -> dict:
         if per_company:
             filings[e["id"]] = per_company
 
+    if failed and len(failed) == asked:
+        raise FetchError(failed[0])
     new_alerts.sort(key=lambda t: -int(t[0] or 0))
     alerts = existing_alerts + [a for _, a in new_alerts[:6]]
     return {"filings": filings, "alerts": alerts}

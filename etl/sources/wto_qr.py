@@ -15,10 +15,12 @@ import time
 
 from config import CACHE_DIR
 from real_loader import read_dataset
+from sources.base import record
 from sources.wits_tariff import HS6, EU
 
 log = logging.getLogger(__name__)
 
+FEED = "qr.wto.org"  # name in feed_sync
 API = "https://api.wto.org/qrs/qrs"
 LINK = "https://qr.wto.org/en/qrs/{id}"
 SOURCE = "WTO Quantitative Restrictions database (notified measures in force)"
@@ -67,6 +69,7 @@ def export_measures(qrs: list[dict], hs6: str) -> list[dict]:
 def fetch(code: str, hs6: str, http=None) -> list[dict]:
     path = CACHE_DIR / f"wto_qr_{code}_{hs6}.json"
     if path.exists() and time.time() - path.stat().st_mtime < 7 * 86400:
+        record(FEED, True, path.stat().st_mtime)
         return json.loads(path.read_text())
     import requests
     http = http or requests
@@ -84,6 +87,7 @@ def fetch(code: str, hs6: str, http=None) -> list[dict]:
         page += 1
     CACHE_DIR.mkdir(exist_ok=True)
     path.write_text(json.dumps(rows))
+    record(FEED, True)
     return rows
 
 
@@ -101,6 +105,7 @@ def for_material(mat: dict, lookup=fetch) -> dict | None:
             found = export_measures(lookup(code, hs6), hs6)
         except Exception as e:  # noqa: BLE001 - one producer failing must not drop the rest
             log.warning("WTO QR %s %s: %s", country, hs6, e)
+            record(FEED, False)
             continue
         checked.append(country)
         label = f"EU (for {country})" if code == "C899" else country

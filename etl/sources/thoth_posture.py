@@ -25,6 +25,7 @@ from datetime import date
 
 import entities
 from config import CACHE_DIR
+from sources.base import record
 
 FILE = CACHE_DIR / "thoth_incidents.json"
 INCIDENT = re.compile(
@@ -104,6 +105,7 @@ def run(industry: str = "semiconductor", path=None, today: date | None = None) -
     if not f.exists():
         return {}                      # no export yet: leave the dataset untouched
     snap = json.loads(f.read_text())
+    record("thoth", True, f.stat().st_mtime)
     by: dict[str, list[dict]] = {}
     for r in snap.get("rows") or []:
         by.setdefault(r.get("entity"), []).append(r)

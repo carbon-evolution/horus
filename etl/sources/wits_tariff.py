@@ -15,9 +15,11 @@ from datetime import date
 
 from config import CACHE_DIR
 from real_loader import read_dataset
+from sources.base import record
 
 log = logging.getLogger(__name__)
 
+FEED = "wits.worldbank.org"  # name in feed_sync
 API = "https://wits.worldbank.org/API/V1/SDMX/V21/datasource/TRN/reporter/{r}/partner/000/product/{h}/year/{y}/datatype/reported"
 SOURCE = "World Bank WITS (UNCTAD TRAINS), applied MFN tariff"
 # Commodity label (shipments / materials) -> HS 2017+ 6-digit code.
@@ -60,12 +62,17 @@ def fetch(rep: str, hs: str, http=None) -> tuple[float, int] | None:
         path = CACHE_DIR / f"wits_trn_{rep}_{hs}_{y}.xml"
         if path.exists() and time.time() - path.stat().st_mtime < 30 * 86400:
             body = path.read_text()
+            record(FEED, True, path.stat().st_mtime)
         else:
             try:
                 r = (http or requests.get)(API.format(r=rep, h=hs, y=y), headers={"User-Agent": "scr-radar-etl/1.0"}, timeout=40)
+                if r.status_code not in (200, 404):  # 404 = no rate that year; anything else is no answer
+                    raise RuntimeError(f"HTTP {r.status_code}")
                 body = r.text if r.status_code == 200 else ""
+                record(FEED, True)
             except Exception as e:  # noqa: BLE001 - leave this year, try the next
                 log.warning("WITS %s %s %s: %s", rep, hs, y, e)
+                record(FEED, False)
                 continue
             path.write_text(body)
         v = parse(body)
