@@ -13,9 +13,11 @@ import time
 
 from config import CACHE_DIR
 from real_loader import read_dataset
+from sources.base import record
 
 log = logging.getLogger(__name__)
 
+FEED = "www.census.gov"  # name in feed_sync
 URL = "https://www.census.gov/foreign-trade/balance/c{code}.html"
 SOURCE = "US Census Bureau, U.S. trade in goods by country"
 CODE = {  # verified: page heading "Trade in Goods with <country>"
@@ -59,12 +61,14 @@ def _page(code: str) -> str:
     import requests
     path = CACHE_DIR / f"census_balance_{code}.html"
     if path.exists() and time.time() - path.stat().st_mtime < 7 * 86400:
+        record(FEED, True, path.stat().st_mtime)
         return path.read_text()
     time.sleep(0.3)
     r = requests.get(URL.format(code=code), headers={"User-Agent": "scr-radar-etl/1.0 research dashboard"}, timeout=40)
     r.raise_for_status()
     CACHE_DIR.mkdir(exist_ok=True)
     path.write_text(r.text)
+    record(FEED, True)
     return r.text
 
 
@@ -94,6 +98,7 @@ def run(industry: str = "semiconductor") -> dict:
             s = summarize(c, parse(_page(CODE[c])))
         except Exception as e:  # noqa: BLE001 - one country failing must not drop the rest
             log.warning("Census %s: %s", c, e)
+            record(FEED, False)
             s = None
         if s:
             rows.append(s)

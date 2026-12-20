@@ -1233,16 +1233,18 @@ def test_thoth_incidents_cluster_filter_and_score():
     assert TP.score(incs[:1], date(2026, 12, 15)) > TP.score(incs[:1], date(2027, 6, 1))   # older incidents weigh less
 
 
-def test_registry_status_from_dataset_times():
+def test_registry_status_from_feed_answers():
     from datetime import datetime, timedelta, timezone
     from sources import registry as R
     now = datetime(2026, 12, 15, 12, tzinfo=timezone.utc)
-    updated = {"financials": (now - timedelta(hours=3), True), "financialsTTM": (now - timedelta(hours=5), True),
-               "policies": (now - timedelta(days=5), True), "geo": (now - timedelta(days=1), False)}
-    rows = {r["name"]: r for r in R.build(updated, {"DART_API_KEY": "x"}, now)}
+    feeds = {"finance.yahoo.com": (now - timedelta(hours=3), True), "www.federalregister.gov": (now - timedelta(days=5), True),
+             "api.worldbank.org": (now - timedelta(days=1), False)}
+    rows = {r["name"]: r for r in R.build(feeds, {"DART_API_KEY": "x"}, now)}
     assert rows["Yahoo Finance"]["status"] == "healthy" and rows["Yahoo Finance"]["lastSync"] == "3h ago"
     assert rows["US Federal Register"]["status"] == "degraded"          # daily source, 5 days old
-    assert rows["World Bank WGI"]["status"] == "offline"                # only empty payloads
+    assert rows["World Bank WGI"]["status"] == "offline"                # no answer this time
+    assert rows["World Bank WGI"]["lastSync"] == "24h ago"
+    assert rows["Wikidata"]["status"] == "offline" and rows["Wikidata"]["lastSync"] == "—"
     assert rows["USPTO PatentsView"]["status"] == "pending"             # key not configured
     assert rows["Curated reference"]["status"] == "curated" and "Statista" not in rows
 

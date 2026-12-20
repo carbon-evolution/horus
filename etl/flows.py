@@ -13,6 +13,7 @@ import seed_loader
 import warm
 import entities
 import real_loader
+from sources.base import redact
 from sources import (yahoo, yahoo_facts, wikidata, patentsview, comtrade, gdelt, gdelt_relationships, company_news, sec,
                      sec_facts, sec_patents, quarterly, opendart, nvd, fedreg, holdings, deals, geo_wgi, thoth_posture, news_enrich, cyber,
                      risks, scores, supplier_intel, materials_intel, summary, derive, wits_tariff, census_trade, wto_qr, wto_eping, sec_edges, research, registry)
@@ -64,21 +65,22 @@ def fetch_all() -> dict:
     source's datasets (per-source isolation)."""
     log = get_run_logger()
     status: dict = {}
+    real_loader.start_ingest()
     for industry in INDUSTRIES:
         entities.sync_company_table(industry)
         for mod in sources_for(industry):
             name = mod.__name__.rsplit(".", 1)[-1]
             key = f"{industry}.{name}"
             try:
-                status[key] = real_loader.upsert_datasets(industry, mod.run(industry))
+                status[key] = real_loader.run_source(mod, industry)
                 log.info("source %s -> %s", key, status[key])
             except Exception as exc:  # noqa: BLE001 — isolation is the point
-                status[key] = f"SKIPPED: {exc}"
-                log.warning("source %s skipped: %s", key, exc)
+                status[key] = f"SKIPPED: {redact(exc)}"
+                log.warning("source %s skipped: %s", key, redact(exc))
     try:  # data-source registry from dataset timestamps (#98), after every source ran
         status["_global.registry"] = real_loader.upsert_datasets("_global", registry.run("_global"))
     except Exception as exc:  # noqa: BLE001
-        status["_global.registry"] = f"SKIPPED: {exc}"
+        status["_global.registry"] = f"SKIPPED: {redact(exc)}"
     return status
 
 

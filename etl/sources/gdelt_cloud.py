@@ -23,10 +23,11 @@ from datetime import datetime, timezone
 import requests
 
 from config import CACHE_DIR
-from sources.base import UA, ago
+from sources.base import UA, ago, record
 
 log = logging.getLogger(__name__)
 
+FEED = "gdeltcloud.com"  # name in feed_sync
 API = "https://gdeltcloud.com/api/v2/stories"
 LIMIT = 100          # 4 QU per call at 100 stories
 MAX_AGE_H = 24.0
@@ -108,6 +109,7 @@ def _paid_get(url: str, params: dict, cache_name: str, max_age_h: float,
     refuses; 401/402/403 also stop every later call."""
     cache = CACHE_DIR / f"{cache_name}.json"
     if cache.exists() and time.time() - cache.stat().st_mtime < max_age_h * 3600:
+        record(FEED, True, cache.stat().st_mtime)
         return json.loads(cache.read_text())
     key = _key()
     if not key:
@@ -120,6 +122,7 @@ def _paid_get(url: str, params: dict, cache_name: str, max_age_h: float,
     try:
         resp = http_get(params, key) if url == API else http_get(params, key, url=url)
     except requests.RequestException as err:
+        record(FEED, False)
         raise Unavailable(f"request failed: {type(err).__name__}") from None
     led["used"] += int(resp.headers.get("x-quota-cost") or 0)
     led["calls"] += 1
@@ -137,6 +140,7 @@ def _paid_get(url: str, params: dict, cache_name: str, max_age_h: float,
         raise Unavailable(f"HTTP {resp.status_code}")
     body = resp.json()
     cache.write_text(json.dumps(body))
+    record(FEED, True)
     return body
 
 

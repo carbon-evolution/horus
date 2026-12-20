@@ -2,7 +2,7 @@
 import yfinance as yf
 import entities
 from real_loader import read_dataset
-from sources.base import fmt_cap
+from sources.base import fmt_cap, record
 
 CUR_SYMBOL = {"USD": "$", "KRW": "₩", "EUR": "€", "TWD": "NT$", "JPY": "¥",
               "HKD": "HK$", "CNY": "CN¥", "INR": "₹", "GBP": "£", "SGD": "S$"}
@@ -119,7 +119,9 @@ def run(industry: str = "semiconductor") -> dict:
             continue  # private / unlisted — keep curated
         try:
             c_raw, f_raw = _fetch_one(ent)
+            record("finance.yahoo.com", True)
         except Exception:
+            record("finance.yahoo.com", False)
             continue  # transient / delisted — keep curated
         real_c[ent["id"]] = normalize_company(c_raw)
         real_f[ent["name"]] = normalize_financial(f_raw)

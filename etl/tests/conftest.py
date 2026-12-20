@@ -50,4 +50,5 @@ def fresh_db():
     with pg() as conn:
         conn.execute("truncate industry_dataset")
         conn.execute("truncate company")
+        conn.execute("truncate feed_sync")
     yield

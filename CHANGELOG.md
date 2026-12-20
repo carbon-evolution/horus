@@ -11,8 +11,18 @@ HORUS has no tagged releases yet, so everything is under **Unreleased** on `main
   fall back to Postgres instead of holding the page for over a minute and returning a 500. The web app reconnects
   by itself when Redis returns.
 
+- **Data Sources shows which feeds really answered** (#129). The status comes from each feed's own requests in the
+  latest ingest (new table `feed_sync`), not from dataset timestamps, which the sample data refreshes on every
+  ingest. A feed that did not answer is `offline` with the time it last worked. The statuses are right after the
+  first ingest with this version.
+- **An error sent with HTTP 200 no longer replaces good data** (#129): OpenDART quota errors, Wikidata, World Bank
+  and API-gateway errors fall back to the cached answer. WITS no longer saves a refused request as "no tariff" for
+  30 days.
+
 ### Security
 
+- **API keys stay out of ingest logs** (#129). Failed requests are reported without configured keys or key-like URL
+  parameters, in the Prefect flow and in `make ingest.<source>`.
 - **No default credentials** (#61). `docker-compose.yml` requires `POSTGRES_PASSWORD` and `REDIS_PASSWORD`
   from `.env` (it used to default the Postgres password to `scr`, and Redis had none). Redis now runs with
   `requirepass`. `.env.example` holds `CHANGE_ME` placeholders. The ETL (`etl/config.py`) and the web app
