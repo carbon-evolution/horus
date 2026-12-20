@@ -1,7 +1,8 @@
 import "server-only";
 import { Pool } from "pg";
-import Redis from "ioredis";
+import type Redis from "ioredis";
 import { cacheTtl, requireEnv } from "@/lib/env";
+import { createRedisCache } from "@/lib/redis-cache";
 import { readDatasetWith, type SqlClient } from "@/lib/dataset-reader";
 
 // Singletons survive Next dev HMR by hanging off globalThis. Created on first
@@ -13,7 +14,7 @@ function pool(): Pool {
   return g._pgPool ?? (g._pgPool = new Pool({ connectionString: requireEnv("DATABASE_URL") }));
 }
 function redis(): Redis {
-  return g._redis ?? (g._redis = new Redis(requireEnv("REDIS_URL")));
+  return g._redis ?? (g._redis = createRedisCache(requireEnv("REDIS_URL")));
 }
 
 /**
