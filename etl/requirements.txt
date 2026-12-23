@@ -2516,9 +2516,9 @@ whenever==0.10.5 \
     --hash=sha256:f6d826fe73880687c9e70362548ff986bcb235c47444a34a8339dbfb1ab8c417 \
     --hash=sha256:fba5f54e5f9d13b2f284953eb21c14c94da9ad68d31ed7b99802d3a1f1744a61
     # via prefect
-yfinance==1.8.0 \
-    --hash=sha256:ae8a00299de61e34e724c8a9c409028508fb999ec5ff526b4382d9011f8e922a \
-    --hash=sha256:f148b6db4151389625f2da5b07b4c067144fbb4d0537d0de19699c447f4405d5
+yfinance==1.9.0 \
+    --hash=sha256:2b1e5a18dc5184e149b37045f3f15bf219f6d89e549edf0412a3e29569531b5f \
+    --hash=sha256:7f111a46a16fd75cf321a22edcece94dca965d8edc7a175bd04387b5c0270ba5
     # via -r requirements.in
 zipp==4.1.2 \
     --hash=sha256:b30cb6cd253122169c47de245ca24a86bac2a5d3802ba15bf7ba6414eb9e144d \
