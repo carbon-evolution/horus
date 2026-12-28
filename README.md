@@ -10,7 +10,7 @@ A **supply-chain risk intelligence platform** that fuses 20+ free and open data 
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000.svg)
 ![React](https://img.shields.io/badge/React-19-61DAFB.svg)
 ![Postgres](https://img.shields.io/badge/Postgres-17-336791.svg)
-![Redis](https://img.shields.io/badge/Redis-7-DC382D.svg)
+![Redis](https://img.shields.io/badge/Redis-8-DC382D.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 [![CI](https://github.com/carbon-evolution/horus/actions/workflows/ci.yml/badge.svg)](https://github.com/carbon-evolution/horus/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/carbon-evolution/horus/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/carbon-evolution/horus/security/code-scanning)
@@ -168,7 +168,7 @@ Derived modules (risk register, composite scores, KPIs, supplier / material / fa
 
 ### Network diagram
 
-![Horus network diagram: browser, Next.js app, Redis, Postgres, Prefect, ETL pipeline and outside data sources, with ports](docs/img/network-diagram.png)
+![Horus architecture: the browser reaches the Next.js app on port 4444, which reads Redis first and Postgres on a miss; the ETL pipeline fetches public sources, writes to Postgres and warms Redis, run daily by Prefect; an incident snapshot from THOTH is optional](docs/img/architecture.svg)
 
 The Next.js app (port 4444) reads each dataset from Redis and falls back to Postgres. The Python ETL pipeline loads the
 curated seed data first, then fetches the outside sources, writes to Postgres and warms Redis. Prefect runs it daily at
@@ -177,19 +177,11 @@ are the optional, manual import of cyber incidents from [THOTH](https://github.c
 
 ### Data Flow
 
-```
-External APIs → etl/sources/*.py → real_loader.upsert_datasets()
-                                      │
-                                   industry_dataset (Postgres, JSONB)
-                                      │
-                                   warm.py → Redis cache
-                                      │
-                                   provider.ts → db.ts (readDataset<T>)
-                                      │
-                                   Next.js Server Components
-                                      │
-                                   React Client Components
-```
+![Horus data flow: curated seeds and then public sources are written to Postgres as JSONB, copied to Redis, and read by readDataset, which tries Redis first and Postgres on a miss, before the Next.js page shows them](docs/img/data-flow.svg)
+
+In code: `etl/sources/*.py` → `real_loader.upsert_datasets()` → the `industry_dataset` table → `warm.py` → Redis →
+`readDataset<T>` in `db.ts`, called by `provider.ts` → server components → client components. If one source fails, only
+its datasets are skipped. After a miss, the app puts the dataset back into Redis.
 
 ### Backend (ETL)
 
