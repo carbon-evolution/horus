@@ -19,7 +19,7 @@ from datetime import date, timedelta
 import entities
 from config import CACHE_DIR, DART_API_KEY
 from real_loader import read_dataset
-from sources.base import UA, get_json
+from sources.base import UA, get, get_json
 from sources import china_filings
 
 SUB = "https://data.sec.gov/submissions/CIK{cik}.json"
@@ -145,9 +145,8 @@ def _doc_text(url: str, accn: str) -> str:
     path = CACHE_DIR / f"sec8k_{accn}.txt"
     if path.exists():
         return path.read_text()
-    import requests
     time.sleep(0.2)
-    r = requests.get(url, headers=UA, timeout=60)
+    r = get(url, headers=UA, timeout=60)
     r.raise_for_status()
     t = re.sub(r"(?is)<(script|style).*?</\1>", " ", r.text)
     t = html.unescape(re.sub(r"(?s)<[^>]+>", " ", t)).replace("\xa0", " ")

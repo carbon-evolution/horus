@@ -10,9 +10,9 @@ import logging
 import time
 from datetime import date, timedelta
 
-import requests
 
 from real_loader import read_dataset
+from sources import base
 from sources.base import UA
 
 log = logging.getLogger(__name__)
@@ -47,7 +47,7 @@ def _q(name: str) -> str:
     return " OR ".join(ALIAS.get(name, [f'"{name}"']))
 
 
-def search(filer: str, other: str, since: str, http=requests) -> dict | None:
+def search(filer: str, other: str, since: str, http=base) -> dict | None:
     """Latest 10-K/20-F of `filer` that names `other`, or None."""
     time.sleep(0.15)
     r = http.get(EFTS, params={"q": _q(other), "forms": FORMS, "dateRange": "custom", "startdt": since,

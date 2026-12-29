@@ -15,6 +15,7 @@ import time
 
 from config import CACHE_DIR
 from real_loader import read_dataset
+from sources import base
 from sources.base import record
 from sources.wits_tariff import HS6, EU
 
@@ -71,8 +72,7 @@ def fetch(code: str, hs6: str, http=None) -> list[dict]:
     if path.exists() and time.time() - path.stat().st_mtime < 7 * 86400:
         record(FEED, True, path.stat().st_mtime)
         return json.loads(path.read_text())
-    import requests
-    http = http or requests
+    http = http or base
     key = os.environ.get("WTO_API_KEY", "")
     rows, page = [], 1
     while page <= 5:
