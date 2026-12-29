@@ -5,7 +5,7 @@ prefect==3.9.8  # >=3.6.22 for auth-bypass/event-injection fixes
 fastapi>=0.165,<0.166
 psycopg[binary]==3.3.10  # 3.2.10+ ships wheels for Python 3.14
 redis==8.2.0
-PyYAML==6.0.4
+PyYAML==6.0.5
 python-dotenv==1.2.4  # 1.2.2 fixes symlink-following in set_key
 pytest==9.2.0  # 9.0.3 fixes tmpdir handling
 pytest-cov==7.1.0  # statement coverage printed in CI (etl job)
