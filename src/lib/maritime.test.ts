@@ -1,7 +1,7 @@
 // Sea-lane routing heuristic (maritime.ts) used by the chokepoint exposure views.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   CHOKEPOINT_COORD, COUNTRY_COORD, SEA_VIA, chokepointsForLane, regionOf, seaVia, volumeToBillions,
 } from "./maritime";
@@ -31,9 +31,9 @@ test("well-known lanes transit the expected chokepoints", () => {
   for (const [a, b, want] of cases) assert.deepEqual(chokepointsForLane(a, b).sort(), [...want].sort(), `${a} -> ${b}`);
 });
 
-test("lanes are symmetric and only name chokepoints that have coordinates", () => {
+test("lanes are symmetric and only name chokepoints that have coordinates", async () => {
   const countries = Object.keys(COUNTRY_COORD);
-  fc.assert(fc.property(fc.constantFrom(...countries), fc.constantFrom(...countries), (a, b) => {
+  await fc.assert(fc.property(fc.constantFrom(...countries), fc.constantFrom(...countries), (a, b) => {
     const ab = chokepointsForLane(a, b);
     assert.deepEqual([...ab].sort(), [...chokepointsForLane(b, a)].sort());
     assert.equal(new Set(ab).size, ab.length);
