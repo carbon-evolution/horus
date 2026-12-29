@@ -3,7 +3,7 @@
 // Run with `npm test` (Node's built-in runner via tsx).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { relativeAgo } from "./relative-time";
 
 const UNITS = ["m", "h", "d", "mo", "y"] as const;
@@ -23,8 +23,8 @@ function rank(out: string): number {
 // Ages from "just now" to ~200 years, in milliseconds.
 const age = fc.integer({ min: 0, max: 200 * 365 * DAY });
 
-test("never throws; output is empty or '<n><unit> ago' with n >= 1", () => {
-  fc.assert(
+test("never throws; output is empty or '<n><unit> ago' with n >= 1", async () => {
+  await fc.assert(
     fc.property(fc.oneof(fc.string(), fc.date({ noInvalidDate: true }).map((d) => d.toISOString())), fc.integer(), (s, now) => {
       const out = relativeAgo(s, now);
       if (out === "") return;
@@ -35,8 +35,8 @@ test("never throws; output is empty or '<n><unit> ago' with n >= 1", () => {
   );
 });
 
-test("unparseable strings yield an empty string", () => {
-  fc.assert(
+test("unparseable strings yield an empty string", async () => {
+  await fc.assert(
     fc.property(fc.string(), (s) => {
       fc.pre(Number.isNaN(Date.parse(s)));
       assert.equal(relativeAgo(s, NOW), "");
@@ -44,16 +44,16 @@ test("unparseable strings yield an empty string", () => {
   );
 });
 
-test("future timestamps clamp to '1m ago'", () => {
-  fc.assert(
+test("future timestamps clamp to '1m ago'", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 0, max: 50 * 365 * DAY }), (ahead) => {
       assert.equal(relativeAgo(new Date(NOW + ahead).toISOString(), NOW), "1m ago");
     }),
   );
 });
 
-test("an older item never reads as newer (monotonic in age)", () => {
-  fc.assert(
+test("an older item never reads as newer (monotonic in age)", async () => {
+  await fc.assert(
     fc.property(age, age, (a, b) => {
       const [younger, older] = a <= b ? [a, b] : [b, a];
       const y = relativeAgo(new Date(NOW - younger).toISOString(), NOW);
@@ -63,8 +63,8 @@ test("an older item never reads as newer (monotonic in age)", () => {
   );
 });
 
-test("month bucket starts at 1mo (30 to 30.44 days used to print '0mo ago')", () => {
-  fc.assert(
+test("month bucket starts at 1mo (30 to 30.44 days used to print '0mo ago')", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 30 * DAY, max: Math.floor(30.44 * DAY) }), (ms) => {
       assert.equal(relativeAgo(new Date(NOW - ms).toISOString(), NOW), "1mo ago");
     }),

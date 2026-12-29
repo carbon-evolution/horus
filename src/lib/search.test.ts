@@ -1,7 +1,7 @@
 // /api/search input validation and matching (issue #64).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { GROUP_LIMIT, MAX_QUERY_LENGTH, parseSearchParams, searchGroups, type SearchData } from "./search";
 import { INDUSTRIES } from "./types";
 import { getChokepoints, getCompanies, getFinancialsSnapshot, getMaterials, getShipments } from "./fixtures";
@@ -31,8 +31,8 @@ test("parseSearchParams caps q at MAX_QUERY_LENGTH after trimming", () => {
   if (!r.ok) assert.match(r.error, /at most 64/);
 });
 
-test("parseSearchParams never throws and only ever yields a valid industry", () => {
-  fc.assert(fc.property(fc.string(), fc.string(), (industry, q) => {
+test("parseSearchParams never throws and only ever yields a valid industry", async () => {
+  await fc.assert(fc.property(fc.string(), fc.string(), (industry, q) => {
     const r = parseSearchParams(new URLSearchParams({ industry, q }));
     if (r.ok) {
       assert.ok((INDUSTRIES as readonly string[]).includes(r.industry));
@@ -78,8 +78,8 @@ test("empty query or no match yields no groups; trade hits are de-duplicated", (
   assert.equal(trade?.items.length, 1);
 });
 
-test("every hit href stays inside the requested industry", () => {
-  fc.assert(fc.property(fc.constantFrom(...INDUSTRIES), fc.string({ maxLength: 4 }), (i, q) => {
+test("every hit href stays inside the requested industry", async () => {
+  await fc.assert(fc.property(fc.constantFrom(...INDUSTRIES), fc.string({ maxLength: 4 }), (i, q) => {
     for (const g of searchGroups(i, q.toLowerCase(), data(i))) {
       for (const h of g.items) assert.ok(h.href.startsWith(`/${i}/`), h.href);
     }

@@ -2,7 +2,7 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   MAX_SECRET_BYTES, MIN_TOKEN_LENGTH, challenge, checkAccess, exposureWarning, gateEnabled, isLoopbackHost,
   loadAccessConfig, parseBasic, safeEqual,
@@ -115,11 +115,11 @@ test("a guess longer than the limit is refused without comparing", () => {
   assert.equal(checkAccess(`Bearer ${"x".repeat(5000)}`, BEARER), "denied");
 });
 
-test("safeEqual agrees with === on strings within the limit", () => {
+test("safeEqual agrees with === on strings within the limit", async () => {
   const s = fc.string({ maxLength: 64 });
-  fc.assert(fc.property(s, s, (a, b) => safeEqual(a, b) === (a === b)));
-  fc.assert(fc.property(s, (a) => safeEqual(a, a)));
-  fc.assert(fc.property(s, s, (a, b) => safeEqual(a, a + b) === (b === "")));
+  await fc.assert(fc.property(s, s, (a, b) => safeEqual(a, b) === (a === b)));
+  await fc.assert(fc.property(s, (a) => safeEqual(a, a)));
+  await fc.assert(fc.property(s, s, (a, b) => safeEqual(a, a + b) === (b === "")));
 });
 
 test("parseBasic decodes UTF-8 and rejects non-base64", () => {

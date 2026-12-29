@@ -1,7 +1,7 @@
 // Feed-supplied link targets (issue #64): only app paths and https: URLs survive.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { safeHref } from "./safe-href";
 
 test("app-relative paths and https URLs pass", () => {
@@ -22,8 +22,8 @@ test("script, data, plain-http, protocol-relative and credential URLs are droppe
   }
 });
 
-test("whatever goes in, the output is null, a single-slash path or https:", () => {
-  fc.assert(fc.property(fc.oneof(fc.string(), fc.webUrl(), fc.constantFrom("javascript:", "data:", "//", "/\\")), (s) => {
+test("whatever goes in, the output is null, a single-slash path or https:", async () => {
+  await fc.assert(fc.property(fc.oneof(fc.string(), fc.webUrl(), fc.constantFrom("javascript:", "data:", "//", "/\\")), (s) => {
     const out = safeHref(s);
     if (out === null) return;
     assert.ok((out.startsWith("/") && !out.startsWith("//")) || out.startsWith("https://"), out);
