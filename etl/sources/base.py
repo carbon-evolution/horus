@@ -32,6 +32,28 @@ class FetchError(RuntimeError):
     """A request that failed, or was answered with an error. Its message is safe to log."""
 
 
+# Largest answer read from any feed, counted after decompression. The biggest real one
+# (SEC company facts) is about 5 MB.
+MAX_BYTES = 20 * 1024 * 1024
+
+
+def get(url: str, *, max_bytes: int = MAX_BYTES, **kwargs) -> requests.Response:
+    """requests.get that stops reading once the body passes `max_bytes`, so an oversized or
+    endless answer cannot exhaust memory. Raises FetchError then; otherwise returns the
+    response with its body read, as requests.get does."""
+    resp = requests.get(url, stream=True, **kwargs)
+    try:
+        body = bytearray()
+        for chunk in resp.iter_content(64 * 1024):
+            body += chunk
+            if len(body) > max_bytes:
+                raise FetchError(f"{urlsplit(url).netloc}: answer is larger than {max_bytes} bytes")
+    finally:
+        resp.close()
+    resp._content = bytes(body)  # what .content, .text and .json() read
+    return resp
+
+
 def redact(text: object) -> str:
     """`text` without API keys: the configured ones, and any value of a key-like URL parameter."""
     out = str(text)
@@ -60,10 +82,12 @@ def error_in(data) -> str | None:
 
 def get_json(url: str, cache_key: str, params: dict | None = None,
              headers: dict | None = None, max_age_h: float = 12.0,
-             throttle_s: float = 0.0, timeout: float = 30.0):
+             throttle_s: float = 0.0, timeout: float = 30.0,
+             max_bytes: int = MAX_BYTES):
     """GET JSON with an on-disk cache. On any fetch error, including an error sent
     with HTTP 200, fall back to the last cached copy regardless of age (source
     isolation: stale beats broken); without one, raise FetchError.
+    An answer over `max_bytes` is such an error.
     `throttle_s` sleeps before the network request only — cache hits are free —
     for APIs that 429 on rapid consecutive calls (GDELT)."""
     feed = urlsplit(url).netloc
@@ -75,7 +99,7 @@ def get_json(url: str, cache_key: str, params: dict | None = None,
     try:
         if throttle_s:
             time.sleep(throttle_s)
-        resp = requests.get(url, params=params, headers={**UA, **(headers or {})}, timeout=timeout)
+        resp = get(url, max_bytes=max_bytes, params=params, headers={**UA, **(headers or {})}, timeout=timeout)
         resp.raise_for_status()
         data = resp.json()
         if error := error_in(data):

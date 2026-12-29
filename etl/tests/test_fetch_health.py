@@ -19,8 +19,14 @@ class Reply:
         if self.status_code >= 400:
             raise requests.HTTPError(f"{self.status_code} Server Error for url: https://x.test/list.json?crtfc_key=s3cretkey99&page=1")
 
+    def iter_content(self, size):
+        yield json.dumps(self.data).encode()
+
     def json(self):
         return self.data
+
+    def close(self):
+        pass
 
 
 @pytest.fixture

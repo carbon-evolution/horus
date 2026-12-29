@@ -16,6 +16,7 @@ import time
 from datetime import date, timedelta
 
 from config import CACHE_DIR
+from sources import base
 from sources.base import record
 
 log = logging.getLogger(__name__)
@@ -79,8 +80,7 @@ def fetch(hs: str, since: str, http=None) -> list[dict]:
     if path.exists() and time.time() - path.stat().st_mtime < 86400:
         record(FEED, True, path.stat().st_mtime)
         return json.loads(path.read_text())
-    import requests
-    http = http or requests
+    http = http or base
     key = os.environ.get("WTO_API_KEY", "")
     items, page = [], 1
     while page <= 3:

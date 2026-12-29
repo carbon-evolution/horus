@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 import requests
 
 from config import CACHE_DIR
-from sources.base import UA, ago, record
+from sources.base import FetchError, UA, ago, get, record
 
 log = logging.getLogger(__name__)
 
@@ -78,8 +78,8 @@ def _write_ledger(led: dict) -> None:
 
 
 def _http_get(params: dict, key: str, url: str = API):
-    return requests.get(url, params=params, timeout=60,
-                        headers={**UA, "Authorization": f"Bearer {key}"})
+    return get(url, params=params, timeout=60,
+               headers={**UA, "Authorization": f"Bearer {key}"})
 
 
 @contextmanager
@@ -121,7 +121,7 @@ def _paid_get(url: str, params: dict, cache_name: str, max_age_h: float,
         raise Unavailable(f"QU budget reached ({led['used']}/{_budget()})")
     try:
         resp = http_get(params, key) if url == API else http_get(params, key, url=url)
-    except requests.RequestException as err:
+    except (requests.RequestException, FetchError) as err:
         record(FEED, False)
         raise Unavailable(f"request failed: {type(err).__name__}") from None
     led["used"] += int(resp.headers.get("x-quota-cost") or 0)

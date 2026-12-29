@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 import entities
 from config import DART_API_KEY, CACHE_DIR
 from real_loader import read_dataset
-from sources.base import FetchError, get_json, UA
+from sources.base import FetchError, get, get_json, UA
 
 log = logging.getLogger(__name__)
 
@@ -67,16 +67,31 @@ def classify(report_nm: str) -> tuple[str, str] | None:
     return None
 
 
+# The corp-code XML is tens of MB once unpacked; its ZIP is about 3.5 MB.
+MAX_XML_BYTES = 200 * 1024 * 1024
+
+
+def _unzip_first(blob: bytes, max_bytes: int = MAX_XML_BYTES) -> bytes:
+    """The first file in a ZIP, refused when it unpacks to more than `max_bytes`. The size the
+    ZIP declares can be false, so what is really unpacked is limited too."""
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        info = z.infolist()[0]
+        if info.file_size <= max_bytes:
+            with z.open(info) as f:
+                data = f.read(max_bytes + 1)
+            if len(data) <= max_bytes:
+                return data
+    raise FetchError(f"OpenDART: {info.filename} unpacks to more than {max_bytes} bytes")
+
+
 def _corp_code_map() -> dict[str, str]:
     """stock_code -> DART corp_code, cached (the source XML zip is ~3.5 MB)."""
     cache = CACHE_DIR / "dart_corpcodes.json"
     if cache.exists():
         return json.loads(cache.read_text())
-    import requests
-    resp = requests.get(CORPCODE, params={"crtfc_key": DART_API_KEY}, headers=UA, timeout=60)
+    resp = get(CORPCODE, params={"crtfc_key": DART_API_KEY}, headers=UA, timeout=60)
     resp.raise_for_status()
-    z = zipfile.ZipFile(io.BytesIO(resp.content))
-    root = ET.fromstring(z.read(z.namelist()[0]))
+    root = ET.fromstring(_unzip_first(resp.content))
     mapping = {}
     for el in root.iter("list"):
         sc = (el.findtext("stock_code") or "").strip()
