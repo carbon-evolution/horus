@@ -4,6 +4,11 @@ All notable changes to HORUS. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+### Security
+
+- **Downloads have a size limit** (#67). The ETL refuses an answer over 20 MB, and an OpenDART ZIP that unpacks to more
+  than 200 MB, and keeps the last good data. Before, a broken or hostile feed could use up the machine's memory.
+
 ### Fixed
 
 - **A missing price history is no longer stored as 0%** (#134). It showed listed companies as "Private". Screens now

@@ -1,7 +1,7 @@
 // Unit tests for the page CSP builder (issue #59). Run with `npm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { API_CSP, buildCsp, isHttpsRequest, makeNonce, wantsPageCsp } from "./csp";
 
 const PROD = { dev: false, https: true };
@@ -79,8 +79,8 @@ test("the nonce cannot inject directives", () => {
   }
 });
 
-test("makeNonce returns 128 random bits of base64, fresh each call", () => {
-  fc.assert(
+test("makeNonce returns 128 random bits of base64, fresh each call", async () => {
+  await fc.assert(
     fc.property(fc.constant(null), () => {
       const n = makeNonce();
       assert.match(n, /^[A-Za-z0-9+/]{22}==$/);

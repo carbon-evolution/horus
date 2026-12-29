@@ -13,7 +13,7 @@ import time
 
 from config import CACHE_DIR
 from real_loader import read_dataset
-from sources.base import record
+from sources.base import get, record
 
 log = logging.getLogger(__name__)
 
@@ -58,13 +58,12 @@ def parse(page: str) -> dict:
 
 
 def _page(code: str) -> str:
-    import requests
     path = CACHE_DIR / f"census_balance_{code}.html"
     if path.exists() and time.time() - path.stat().st_mtime < 7 * 86400:
         record(FEED, True, path.stat().st_mtime)
         return path.read_text()
     time.sleep(0.3)
-    r = requests.get(URL.format(code=code), headers={"User-Agent": "scr-radar-etl/1.0 research dashboard"}, timeout=40)
+    r = get(URL.format(code=code), headers={"User-Agent": "scr-radar-etl/1.0 research dashboard"}, timeout=40)
     r.raise_for_status()
     CACHE_DIR.mkdir(exist_ok=True)
     path.write_text(r.text)

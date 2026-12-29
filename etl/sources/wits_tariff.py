@@ -15,7 +15,7 @@ from datetime import date
 
 from config import CACHE_DIR
 from real_loader import read_dataset
-from sources.base import record
+from sources.base import get, record
 
 log = logging.getLogger(__name__)
 
@@ -55,7 +55,6 @@ def parse(xml: str) -> float | None:
 
 def fetch(rep: str, hs: str, http=None) -> tuple[float, int] | None:
     """Latest reported MFN simple-average rate and its year, cached 30 days."""
-    import requests
     import time
     CACHE_DIR.mkdir(exist_ok=True)
     for y in range(date.today().year - 1, date.today().year - 5, -1):
@@ -65,7 +64,7 @@ def fetch(rep: str, hs: str, http=None) -> tuple[float, int] | None:
             record(FEED, True, path.stat().st_mtime)
         else:
             try:
-                r = (http or requests.get)(API.format(r=rep, h=hs, y=y), headers={"User-Agent": "scr-radar-etl/1.0"}, timeout=40)
+                r = (http or get)(API.format(r=rep, h=hs, y=y), headers={"User-Agent": "scr-radar-etl/1.0"}, timeout=40)
                 if r.status_code not in (200, 404):  # 404 = no rate that year; anything else is no answer
                     raise RuntimeError(f"HTTP {r.status_code}")
                 body = r.text if r.status_code == 200 else ""
