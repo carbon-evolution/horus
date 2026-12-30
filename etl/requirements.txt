@@ -1400,9 +1400,9 @@ pluggy==1.7.0 \
     #   prefect
     #   pytest
     #   pytest-cov
-prefect==3.9.8 \
-    --hash=sha256:b54b24e12d6672e24895300f94b714bf59f11a06056e060a1eb1e9f36c35cd17 \
-    --hash=sha256:c262001230a21a19879bab3e89b7afdf087b355c3d822a93e6f5d2fb723f7f68
+prefect==3.9.9 \
+    --hash=sha256:00dc00a34580fe92089d373fb5d02afb84b3b04ae82f01d34ea9ba85db993a92 \
+    --hash=sha256:96f798ac70cf1a58d5e849025dce0bca522d7fc5a11b5497be93f38daec570c5
     # via -r requirements.in
 prometheus-client==0.26.0 \
     --hash=sha256:04a91bcf94e2cf74a44a1a874d651a2e853ed354b6e822f3b7487751465d5c2b \
